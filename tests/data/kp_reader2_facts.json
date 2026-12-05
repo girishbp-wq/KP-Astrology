@@ -1,0 +1,709 @@
+{
+ "source": {
+  "title": "KP Reader No. II - Fundamental Principles of Astrology",
+  "author": "Prof. K.S. Krishnamurti",
+  "viewer": "https://archive.org/details/kp-readers/J_KP%20reader_2_fundamental%20Principles%20of%20Astrology/page/n3/mode/2up",
+  "ocr_text": "https://archive.org/stream/kp-readers/J_KP%20reader_2_fundamental%20Principles%20of%20Astrology_djvu.txt",
+  "how_to_check": "Each fact has a short verbatim quote from the OCR text and the 1-based line it starts on (counting the lines of the <pre> block on the ocr_text page). Search the page for the quote. Only facts and short quotes are kept here, not the book's text.",
+  "ocr_caveat": "Read from archive.org's OCR; the page images were not inspected. The OCR drops degree signs and has spelling slips."
+ },
+ "star_lords": [
+  {
+   "planet": "Sun",
+   "stars": [
+    {
+     "book": "Karthikai",
+     "nakshatra": "Krittika"
+    },
+    {
+     "book": "Uthrapalguni",
+     "nakshatra": "UttaraPhalguni"
+    },
+    {
+     "book": "Uthrashada",
+     "nakshatra": "UttaraAshadha"
+    }
+   ],
+   "refs": [
+    {
+     "line": 20255,
+     "quote": "Rahu in the constellation of Sun, i.e., Karthikai, Uthrapalguni or Uthrashada."
+    }
+   ]
+  },
+  {
+   "planet": "Moon",
+   "stars": [
+    {
+     "book": "Rohini",
+     "nakshatra": "Rohini"
+    },
+    {
+     "book": "Hastham",
+     "nakshatra": "Hasta"
+    },
+    {
+     "book": "Sravanam",
+     "nakshatra": "Shravana"
+    }
+   ],
+   "refs": [
+    {
+     "line": 20267,
+     "quote": "Rahu in the constellation of Moon, i.e., Rohini or Hastham or Sravanam"
+    },
+    {
+     "line": 20409,
+     "quote": "Kethu in Moon's constellation, i.e., in Rohini, Hastham or Sravanam star"
+    }
+   ]
+  },
+  {
+   "planet": "Mars",
+   "stars": [
+    {
+     "book": "Mrigasirisha",
+     "nakshatra": "Mrigashira"
+    },
+    {
+     "book": "Chithra",
+     "nakshatra": "Chitra"
+    },
+    {
+     "book": "Dhanishta",
+     "nakshatra": "Dhanishta"
+    }
+   ],
+   "refs": [
+    {
+     "line": 20284,
+     "quote": "Rahu in the constellation of Mars, i.e., Mrigasirisha, Chithra or Dhanishta"
+    },
+    {
+     "line": 20418,
+     "quote": "Kethu in Mars constellation, i.e., in Mrigasira, Chitra or Dhanishta"
+    }
+   ]
+  },
+  {
+   "planet": "Mercury",
+   "stars": [
+    {
+     "book": "Ashlesha",
+     "nakshatra": "Ashlesha"
+    },
+    {
+     "book": "Jyeshta",
+     "nakshatra": "Jyeshtha"
+    },
+    {
+     "book": "Revathi",
+     "nakshatra": "Revati"
+    }
+   ],
+   "refs": [
+    {
+     "line": 20296,
+     "quote": "Rahu in Mercury's constellation- Ashlesha, Jyeshta or Revathi"
+    },
+    {
+     "line": 20429,
+     "quote": "Kethu in Mercury's constellation i.e. Ashlesha, Jyeshta or Revathi"
+    }
+   ]
+  },
+  {
+   "planet": "Jupiter",
+   "stars": [
+    {
+     "book": "Punarvasu",
+     "nakshatra": "Punarvasu"
+    },
+    {
+     "book": "Visakham",
+     "nakshatra": "Vishakha"
+    },
+    {
+     "book": "Poorvapathrapada",
+     "nakshatra": "PurvaBhadrapada"
+    }
+   ],
+   "refs": [
+    {
+     "line": 20314,
+     "quote": "Rahu in the constellation of Jupiter, Punarvasu, Visakham or Poorvapathrapada"
+    },
+    {
+     "line": 20437,
+     "quote": "Kethu in Jupiter's constellation, i.e., in Punarvasu, Vishakham or Poorattadhi"
+    }
+   ]
+  },
+  {
+   "planet": "Venus",
+   "stars": [
+    {
+     "book": "Bharani",
+     "nakshatra": "Bharani"
+    },
+    {
+     "book": "Poorvapalguni",
+     "nakshatra": "PurvaPhalguni"
+    },
+    {
+     "book": "Poorvashada",
+     "nakshatra": "PurvaAshadha"
+    }
+   ],
+   "refs": [
+    {
+     "line": 20333,
+     "quote": "Rahu in the constellation of Venus, i.e., in Bharani, Poorvapalguni to Poorvashada"
+    },
+    {
+     "line": 20445,
+     "quote": "Kethu in Venus constellation i.e., Bharani, Poorvapalguni and Poorvashada"
+    }
+   ]
+  },
+  {
+   "planet": "Saturn",
+   "stars": [
+    {
+     "book": "Pushyam",
+     "nakshatra": "Pushya"
+    },
+    {
+     "book": "Anuradha",
+     "nakshatra": "Anuradha"
+    },
+    {
+     "book": "Uthrapathrapada",
+     "nakshatra": "UttaraBhadrapada"
+    }
+   ],
+   "refs": [
+    {
+     "line": 20456,
+     "quote": "Kethu in Saturn's constellation i.e., in Pushyam, Anuradha or Uthrapathrapada star"
+    }
+   ]
+  },
+  {
+   "planet": "Rahu",
+   "stars": [
+    {
+     "book": "Arudhra",
+     "nakshatra": "Ardra"
+    },
+    {
+     "book": "Swathi",
+     "nakshatra": "Swati"
+    },
+    {
+     "book": "Sathabhisha",
+     "nakshatra": "Shatabhisha"
+    }
+   ],
+   "refs": [
+    {
+     "line": 20467,
+     "quote": "Kethu in Rahu's constellation i.e., Arudhra, Swathi, or Sathabhisha"
+    }
+   ]
+  },
+  {
+   "planet": "Ketu",
+   "stars": [
+    {
+     "book": "Aswini",
+     "nakshatra": "Ashwini"
+    },
+    {
+     "book": "Makam",
+     "nakshatra": "Magha"
+    },
+    {
+     "book": "Moolam",
+     "nakshatra": "Mula"
+    }
+   ],
+   "refs": [
+    {
+     "line": 20477,
+     "quote": "Kethu in Kethu's constellation i.e., in Aswini, Makam or Moolam"
+    }
+   ]
+  }
+ ],
+ "sign_rulers": [
+  {
+   "sign": "Aries",
+   "ruler": "Mars",
+   "ref": {
+    "line": 5276,
+    "quote": "ruled by Mars. Sun gets exalted in this sign."
+   }
+  },
+  {
+   "sign": "Taurus",
+   "ruler": "Venus",
+   "ref": {
+    "line": 5589,
+    "quote": "Taurus (Rishaba) is governed by Venus (Sukra)"
+   }
+  },
+  {
+   "sign": "Gemini",
+   "ruler": "Mercury",
+   "ref": {
+    "line": 6158,
+    "quote": "Gemini is ruled by Mercury"
+   }
+  },
+  {
+   "sign": "Cancer",
+   "ruler": "Moon",
+   "ref": {
+    "line": 6744,
+    "quote": "The ruling planet of Cancer is the Luna or the Moon"
+   }
+  },
+  {
+   "sign": "Leo",
+   "ruler": "Sun",
+   "ref": {
+    "line": 7232,
+    "quote": "Leo is ruled by Sun."
+   }
+  },
+  {
+   "sign": "Virgo",
+   "ruler": "Mercury",
+   "ref": {
+    "line": 7955,
+    "quote": "Virgo is ruled by inconstant Mercury"
+   }
+  },
+  {
+   "sign": "Libra",
+   "ruler": "Venus",
+   "ref": {
+    "line": 8614,
+    "quote": "Venus is the ruler of this sign. Saturn gets exalted in Libra"
+   }
+  },
+  {
+   "sign": "Scorpio",
+   "ruler": "Mars",
+   "ref": {
+    "line": 9100,
+    "quote": "Mars is the ruler of this sign."
+   }
+  },
+  {
+   "sign": "Sagittarius",
+   "ruler": "Jupiter",
+   "ref": {
+    "line": 9621,
+    "quote": "Jupiter is the ruler of this sign."
+   }
+  },
+  {
+   "sign": "Capricorn",
+   "ruler": "Saturn",
+   "ref": {
+    "line": 10087,
+    "quote": "Capricorn-Makara is the 10th sign of the Zodiac. It is the first sign governed by Saturn"
+   }
+  },
+  {
+   "sign": "Aquarius",
+   "ruler": "Saturn",
+   "ref": {
+    "line": 10785,
+    "quote": "Kumbha-Aquarius is the 11th sign of the Zodiac. Saturn owns two houses Capricorn and Aquarius."
+   }
+  },
+  {
+   "sign": "Pisces",
+   "ruler": "Jupiter",
+   "ref": {
+    "line": 11401,
+    "quote": "Pisces is governed by Jupiter"
+   }
+  }
+ ],
+ "sign_classes": {
+  "movable": {
+   "signs": [
+    "Aries",
+    "Cancer",
+    "Libra",
+    "Capricorn"
+   ],
+   "book": "Mesha, Kataka, Thulam, Makara",
+   "ref": {
+    "line": 4720,
+    "quote": "Mesha, Kataka, Thulam and Makara are movable signs"
+   }
+  },
+  "fixed": {
+   "signs": [
+    "Taurus",
+    "Leo",
+    "Scorpio",
+    "Aquarius"
+   ],
+   "book": "Rishaba, Simha, Vrischika, Kumbha",
+   "ref": {
+    "line": 4720,
+    "quote": "Rishaba, Sim ha, Vrischika and Kumbha are fixed ones"
+   }
+  },
+  "common": {
+   "signs": [
+    "Gemini",
+    "Virgo",
+    "Sagittarius",
+    "Pisces"
+   ],
+   "book": "Mithuna, Kanya, Dhanus, Meena",
+   "ref": {
+    "line": 4720,
+    "quote": "Mithuna, Kanya, Dhanus and Meena are common signs"
+   }
+  },
+  "barren": {
+   "signs": [
+    "Aries",
+    "Gemini",
+    "Leo",
+    "Virgo"
+   ],
+   "book": "Mesha, Mithuna, Simha, Kanya",
+   "ref": {
+    "line": 5068,
+    "quote": "Aries (Mesha), Gemini (Mithuna), Leo (Simha) and Virgo (Kanya) are called barren or sterile signs"
+   }
+  },
+  "fruitful": {
+   "signs": [
+    "Cancer",
+    "Scorpio",
+    "Pisces"
+   ],
+   "book": "Kataka, Vrischika, Meena (the watery signs)",
+   "ref": {
+    "line": 5043,
+    "quote": "Cancer (Kataka), Scorpio (Vrischika) and Pisces (Meena) are said to be fruitful in nature"
+   }
+  }
+ },
+ "longevity_rules": {
+  "life_houses": {
+   "houses": [
+    1,
+    3,
+    8
+   ],
+   "ref": {
+    "line": 13027,
+    "quote": "Houses 8, .3 and 1 influence longevity"
+   }
+  },
+  "maraka_houses": {
+   "houses": [
+    2,
+    7
+   ],
+   "ref": {
+    "line": 14154,
+    "quote": "For all natives, the 7th and 2nd houses are marakasthanas"
+   }
+  },
+  "badhaka": [
+   {
+    "sign_class": "movable",
+    "house": 11,
+    "ref": {
+     "line": 14145,
+     "quote": "the 11th house is the bhadhakasthana for persons"
+    }
+   },
+   {
+    "sign_class": "fixed",
+    "house": 9,
+    "ref": {
+     "line": 14149,
+     "quote": "9th house is the bhadhakasthana"
+    }
+   },
+   {
+    "sign_class": "common",
+    "house": 7,
+    "ref": {
+     "line": 14153,
+     "quote": "common sign (ubhayas rasi) in their Ascendant, the 7th house is the bhadhakasthsna"
+    }
+   }
+  ]
+ },
+ "house_lords": [
+  {
+   "ascendant": "Virgo",
+   "house": 4,
+   "lord": "Jupiter",
+   "ref": {
+    "line": 8334,
+    "quote": "As Jupiter is the lord of the fourth house"
+   }
+  },
+  {
+   "ascendant": "Virgo",
+   "house": 11,
+   "lord": "Moon",
+   "ref": {
+    "line": 8379,
+    "quote": "11 th house is ruled by Moon which is also inconstant"
+   }
+  },
+  {
+   "ascendant": "Virgo",
+   "house": 2,
+   "lord": "Venus",
+   "ref": {
+    "line": 8431,
+    "quote": "Venus, lord of 2, or Jupiter, lord of the 7th house, or Moon, lord of the 11th house"
+   }
+  },
+  {
+   "ascendant": "Virgo",
+   "house": 7,
+   "lord": "Jupiter",
+   "ref": {
+    "line": 8431,
+    "quote": "Venus, lord of 2, or Jupiter, lord of the 7th house, or Moon, lord of the 11th house"
+   }
+  },
+  {
+   "ascendant": "Virgo",
+   "house": 5,
+   "lord": "Saturn",
+   "ref": {
+    "line": 8464,
+    "quote": "the 5th house is ruled by Saturn"
+   }
+  },
+  {
+   "ascendant": "Libra",
+   "house": 10,
+   "lord": "Moon",
+   "ref": {
+    "line": 8811,
+    "quote": "10th house ruled by Moon"
+   }
+  },
+  {
+   "ascendant": "Libra",
+   "house": 2,
+   "lord": "Mars",
+   "ref": {
+    "line": 8926,
+    "quote": "the house 2 and 7 are ruled by Mars and 11 by Sun"
+   }
+  },
+  {
+   "ascendant": "Libra",
+   "house": 7,
+   "lord": "Mars",
+   "ref": {
+    "line": 8926,
+    "quote": "the house 2 and 7 are ruled by Mars and 11 by Sun"
+   }
+  },
+  {
+   "ascendant": "Libra",
+   "house": 11,
+   "lord": "Sun",
+   "ref": {
+    "line": 8926,
+    "quote": "the house 2 and 7 are ruled by Mars and 11 by Sun"
+   }
+  },
+  {
+   "ascendant": "Libra",
+   "house": 5,
+   "lord": "Saturn",
+   "ref": {
+    "line": 8941,
+    "quote": "Since the fifth house is ruled by the planet Saturn, normally the Libra-borns"
+   }
+  },
+  {
+   "ascendant": "Scorpio",
+   "house": 2,
+   "lord": "Jupiter",
+   "ref": {
+    "line": 9407,
+    "quote": "the second house is owned by Jupiter, 7 by Venus and 11 by Mercury"
+   }
+  },
+  {
+   "ascendant": "Scorpio",
+   "house": 7,
+   "lord": "Venus",
+   "ref": {
+    "line": 9407,
+    "quote": "the second house is owned by Jupiter, 7 by Venus and 11 by Mercury"
+   }
+  },
+  {
+   "ascendant": "Scorpio",
+   "house": 11,
+   "lord": "Mercury",
+   "ref": {
+    "line": 9407,
+    "quote": "the second house is owned by Jupiter, 7 by Venus and 11 by Mercury"
+   }
+  },
+  {
+   "ascendant": "Gemini",
+   "house": 6,
+   "lord": "Mars",
+   "ref": {
+    "line": 9873,
+    "quote": "To Gemini-horns Mars is lord of 6 and 11."
+   }
+  },
+  {
+   "ascendant": "Gemini",
+   "house": 11,
+   "lord": "Mars",
+   "ref": {
+    "line": 9873,
+    "quote": "To Gemini-horns Mars is lord of 6 and 11."
+   }
+  },
+  {
+   "ascendant": "Sagittarius",
+   "house": 6,
+   "lord": "Venus",
+   "ref": {
+    "line": 9873,
+    "quote": "To Sagittarius-borns, Venus is the lord of the 6th and 11th houses"
+   }
+  },
+  {
+   "ascendant": "Sagittarius",
+   "house": 11,
+   "lord": "Venus",
+   "ref": {
+    "line": 9873,
+    "quote": "To Sagittarius-borns, Venus is the lord of the 6th and 11th houses"
+   }
+  },
+  {
+   "ascendant": "Sagittarius",
+   "house": 2,
+   "lord": "Saturn",
+   "ref": {
+    "line": 9919,
+    "quote": "Second house is ruled by Saturn, seventh by Mercury and eleventh by Venus"
+   }
+  },
+  {
+   "ascendant": "Sagittarius",
+   "house": 7,
+   "lord": "Mercury",
+   "ref": {
+    "line": 9919,
+    "quote": "Second house is ruled by Saturn, seventh by Mercury and eleventh by Venus"
+   }
+  },
+  {
+   "ascendant": "Capricorn",
+   "house": 11,
+   "lord": "Mars",
+   "ref": {
+    "line": 10341,
+    "quote": "Capricorn is a movable sign. Hence the 11th house there from is the Bhadhakasthana. The lord of the 11th house, Scorpio, is Mars."
+   }
+  },
+  {
+   "ascendant": "Aquarius",
+   "house": 9,
+   "lord": "Venus",
+   "ref": {
+    "line": 11011,
+    "quote": "Hence Libra is the 9th sign to Aquarius. Venus rules the 9th house."
+   }
+  },
+  {
+   "ascendant": "Aquarius",
+   "house": 11,
+   "lord": "Jupiter",
+   "ref": {
+    "line": 11138,
+    "quote": "The 11th house to Aquarius is governed by Jupiter"
+   }
+  }
+ ],
+ "worked_examples": {
+  "rahu_in_taurus": {
+   "what": "A planet at Taurus 26 deg 36 min and the three lords the book names for it (the OCR drops the degree sign: '26 - 36').",
+   "sign": "Taurus",
+   "degrees": 26,
+   "minutes": 36,
+   "sign_lord": "Venus",
+   "star_lord": "Mars",
+   "nakshatra": "Mrigashira",
+   "sub_lord": "Jupiter",
+   "ref": {
+    "line": 20246,
+    "quote": "A person had Rahu in Taurus at 26 - 36 ; then it is in Venu sign Taurus, Mars' star Mrigasirisha and Jupiter sub."
+   }
+  },
+  "vernal_equinox": {
+   "what": "The book's only ayanamsa-bearing figure: the vernal equinox ('now') lies at Nirayana Pisces 6 deg 44 min, in Uttara Bhadrapada (the OCR drops the degree sign: '6 44'').",
+   "sign": "Pisces",
+   "degrees": 6,
+   "minutes": 44,
+   "nakshatra": "UttaraBhadrapada",
+   "star_lord": "Saturn",
+   "ref": {
+    "line": 2910,
+    "quote": "The vernal equinox is now at 6 44', of Nirayana Pisces (Meena). So it is in Uthara Pathrapada star."
+   },
+   "era_evidence": [
+    {
+     "line": 3360,
+     "quote": "It may be mentioned here that on 7-5-62 the Delhi"
+    },
+    {
+     "line": 3365,
+     "quote": "after 15-10-62 due to some evil in the North."
+    }
+   ],
+   "pada_statement": {
+    "line": 2953,
+    "quote": "coincides with the commencement of the second pada or quarter of Uthrapathrapada"
+   },
+   "sub_statement": {
+    "book_says": "Venus",
+    "ref": {
+     "line": 2955,
+     "quote": "Uthrapathrapada or Uthrattadhi Nakshathra (Star) ruled by Sani and the sub by Sukra (Venus)"
+    },
+    "note": "Does not follow from the Vimshottari proportions: at Pisces 6 deg 44 min the sub in Uttara Bhadrapada is Mercury (Venus's sub runs from Pisces 8 deg 06'40\" to 10 deg 20'). Treated as a loose sentence in the book, not checked against the engine."
+   }
+  }
+ },
+ "not_in_this_reader": [
+  "Vimshottari dasa years (7, 20, 6, 10, 7, 18, 16, 19, 17): no 'years' figures for the periods appear in the text",
+  "the 249 sub-lord table: the only '249' in the text is a page number",
+  "an ayanamsa table or formula: the text says the ayanamsa is 'published in this book' but no table is in the OCR text",
+  "exaltation / debilitation tables: stated in prose, but the engine holds no dignity data to check them against",
+  "cusp or planet longitudes of a complete birth chart: none; the only chart position is the Rahu example above"
+ ]
+}

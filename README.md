@@ -93,6 +93,34 @@ Run: `pip install -r requirements.txt && python -m pytest tests/ -v` → 39 pass
 (sub-lords, dashas, significators, the Patna and BTR case studies, DMS parsing,
 BTR, BTR event-matching, event-timing, horary-by-question).
 
+### The browser build against KP Reader No. II
+
+`node --test tests/*.test.js` also checks `index.html` against facts read from
+*KP Reader No. II – Fundamental Principles of Astrology* (K.S. Krishnamurti, on
+archive.org). The facts are in `tests/data/kp_reader2_facts.json`, each with a short
+verbatim quote and the line it starts on in archive.org's OCR text.
+
+| Checked | Result |
+|---|---|
+| the 27 stars under their nine lords (the book states it twice, in the Rahu and the Ketu chapters) | all agree |
+| the ruler of each of the 12 signs | all agree |
+| movable / fixed / common signs; the barren signs | agree |
+| 22 house-lord statements (e.g. Libra ascendant: 2 and 7 ruled by Mars, 11 by Sun) | all agree |
+| longevity: houses 1, 3, 8 life-giving; 2, 7 maraka; badhaka 11 / 9 / 7 for movable / fixed / common | agree |
+| a planet at Taurus 26°36′ is in Venus's sign, Mars's star Mrigashira, Jupiter's sub | agrees |
+| the vernal equinox lies at Nirayana Pisces 6°44′ "now" | the engine's ayanamsa gives that in 1962–65, when the book's own examples are dated; a coarse check (whole minutes) |
+
+The reader prints no Vimshottari years, no 249-row table, no ayanamsa table and no
+complete birth chart, so none of those can be checked against it. The sub-lord table
+is checked instead against the Vimshottari proportions, worked out in whole
+arc-seconds: 249 rows, and every star-sub span's lords and edges.
+
+One sentence in the reader does not agree with the proportions: it gives Venus as the
+sub at the equinox point (Pisces 6°44′, Uttara Bhadrapada), where they give Mercury
+(Venus's sub there starts at Pisces 8°06′40″). The engine follows the proportions; the
+sentence is kept in the facts file as `sub_statement`. The text was read from the OCR
+only, not the page images; the OCR drops degree signs ("6 44'").
+
 ## Astrologer location & Ruling Planets
 
 Ruling Planets are, per KP, taken for the moment **and place of judgement** —
