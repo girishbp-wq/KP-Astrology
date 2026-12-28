@@ -10284,12 +10284,15 @@ function mahadashaTimeline(birthDate, moonLon, maxLevels, spanYears){
   return timeline; }
 function buildPartial(lord, birth, fracRem, maxLevels){
   const fullDays=VIM_YEARS[lord]*DAYS_PER_YEAR; const elapsed=fullDays*(1-fracRem);
-  const virtStart=addDays(birth,-elapsed); const mdEnd=addDays(virtStart,fullDays);
-  const node={level:1,lord,start:new Date(birth),end:mdEnd,days:(mdEnd-birth)/86400000,children:[]};
-  if(maxLevels>=2){ let cur=virtStart;
-    for(const [cl,cd] of subPeriods(lord,fullDays)){ const cs=cur, ce=addDays(cur,cd); cur=ce;
-      if(ce<=birth) continue; const child={level:2,lord:cl,start:new Date(Math.max(cs,birth)),end:ce,days:(ce-Math.max(cs,birth))/86400000,children:[]};
-      node.children.push(child); } }
+  return buildClipped(1,lord,addDays(birth,-elapsed),fullDays,birth,maxLevels); }
+// A period that began before birth. It starts at birth and ends where it always would; of its sub-periods only the ones
+// not yet over at birth exist, and the first of those is clipped to start at birth in the same way, at every level.
+function buildClipped(level, lord, virtStart, fullDays, birth, maxLevels){
+  const clipped=virtStart<birth, start=clipped?new Date(birth):virtStart, end=addDays(virtStart,fullDays);
+  const node={level,lord,start,end,days:clipped?(end-start)/86400000:fullDays,children:[]};
+  if(level<maxLevels){ let cur=virtStart;
+    for(const [cl,cd] of subPeriods(lord,fullDays)){ const cs=cur; cur=addDays(cur,cd);
+      if(cur<=birth) continue; node.children.push(buildClipped(level+1,cl,cs,cd,birth,maxLevels)); } }
   return node; }
 function currentDasha(timeline, when){ const chain=[]; let nodes=timeline;
   while(nodes&&nodes.length){ let act=null; for(const n of nodes){ if(n.start<=when&&when<n.end){act=n;break;} }

@@ -121,6 +121,19 @@ sub at the equinox point (Pisces 6°44′, Uttara Bhadrapada), where they give M
 sentence is kept in the facts file as `sub_statement`. The text was read from the OCR
 only, not the page images; the OCR drops degree signs ("6 44'").
 
+### The dasha running at birth
+
+`tests/dasha_birth_period.test.js` checks the Vimshottari timeline in the Mahadasha that is
+only partly left at birth. It used to stop at the Antardasha there, so a date in the first
+years of life had a two-lord chain where every later date has three, and the site's "do all
+running lords signify the event" rules asked one question fewer. It now builds the
+Pratyantar too, clipping the first period at each level to start at birth. The tests compare
+the lords with a separate first-principles Vimshottari calculation, check that the periods
+at each level follow one another without a gap, and check that at birth the three running
+lords are the Moon's star, sub and sub-sub lords (left out: a Moon within 1″ of a sub-sub
+boundary, where the chart table rounds boundaries down to whole arc-seconds and the timeline
+does not).
+
 ## Astrologer location & Ruling Planets
 
 Ruling Planets are, per KP, taken for the moment **and place of judgement** —
