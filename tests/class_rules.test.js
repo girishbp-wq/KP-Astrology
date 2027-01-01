@@ -124,7 +124,6 @@ test("birth date not known: the year, then the date within the days the family r
   const judge = { y: 2021, mo: 8, d: 10, h: 9, mi: 39, s: 0, tz: 5.5, lat: 23.35, lon: 85.33 };
   const wide = KBTR.findBirthDate(judge, { from: 1965, to: 1966, months: [9, 10], tz: 5.5, max: 4 });
   for (const w of wide.windows) assert.equal(new Date(w.start).getUTCFullYear(), 1966);
-  // the family remembered the days just after 14 October; the lesson's answer is 18 October, 3 in the morning
   const r = KBTR.findBirthDate(judge, { from: 1966, to: 1966, months: [10], first: 15, last: 19, tz: 5.5 });
   const born = Date.UTC(1966, 9, 18, 3, 0) - 5.5 * 3600000;
   for (let h = 0; h < 24; h += 3) assert.ok(KBTR.findBirthDate(Object.assign({}, judge, { y: 2027, mo: 1, d: 1, h }), { from: 1984, to: 1984, months: [3], tz: 5.5 }).windows.length, "never empty");

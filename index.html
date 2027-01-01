@@ -50,6 +50,8 @@ td.r{color:var(--bad);font-weight:700}
 .kv{display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0;border-bottom:1px dashed var(--line)}
 select#event{font-size:13px}
 .subgrid{max-height:520px;overflow:auto}
+/* on a phone a wide table scrolls by itself, so the text beside it is not cut off */
+@media (max-width:760px){ .grid>*{min-width:0} #view table,#view .subgrid{display:block;max-width:100%;overflow-x:auto} }
 </style>
 </head>
 <body>
