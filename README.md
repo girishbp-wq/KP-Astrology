@@ -59,6 +59,29 @@ Works for natal and horary charts alike.
   Profession, Health & Disease, Longevity, Property, Education, Horary judgement,
   plus 110 documented **house-grouping events** (from the supplied spreadsheet).
 
+## The class rules (`KCLASS` in `index.html`)
+
+The page weighs what each planet signifies as the lessons do, instead of pooling all houses:
+
+- **Strong and weak.** Level A is strong. B is strong if no planet is in the occupant's star, C if the
+  house is empty, D if the house is empty and no planet is in the owner's star. A planet with no other
+  planet in its star (untenanted) also strongly gives every cusp it is sub lord of. Rahu and Ketu act for
+  a planet within 3°20' and for their sign lord.
+- **The sub lord decides.** Each cusp is graded *promised*, *promised with delay or obstacles*,
+  *doubtful* or *not promised*, and the page shows the houses for and against.
+- **Ruling Planets** come in order of strength, with reserves. The day lord runs from sunrise to sunrise.
+- **Horary** is judged in steps: does the Moon reflect the question, is the sub lord retrograde or in the
+  star of a retrograde planet, then the cusp, the 11th and the 1st. The Ruling Planets are those of the
+  moment of the question. The ascendant is the **start** of the number's sub (it used to be the end).
+- **Rectification and timing** rank by how well the lords follow the Ruling Planets in order of strength,
+  each used once.
+- **When** tab: the dasa periods that fit an event, with the share of the searched time they cover. On 18
+  dated events from the lessons the periods held 17, but about 14 would be expected by chance, so a
+  matching period is weak evidence by itself.
+
+`tests/class_rules.test.js` checks the page against the lessons' worked examples. The examples show that
+the page follows the lessons; they do not measure how often the rules come true.
+
 ## Validation against the documents
 
 `tests/test_validation.py` checks the engine against the concrete examples printed
