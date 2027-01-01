@@ -102,6 +102,8 @@ The page weighs what each planet signifies as the lessons do, instead of pooling
 - **Readings for cusps 1 to 4** (Cusps tab) and the **KP script of each planet** (Significators tab) in plain words.
 - **Job or business** compares the 6th and 7th cusps after the 10th. **Longevity** counts 5, 9 and 11 among the
   life-giving houses. Moon and Saturn running together are marked as delay.
+- **Remedies** tab (birth charts): the planets to appease for the Ascendant (those whose moolatrikona sign is in the
+  6th, 8th or 12th, and the nodes) with simple acts of service. It is Vedic custom, not KP, and the page says so.
 - **Left out on purpose:** the lessons' examples of infant death, any date of death, and the sex of a child.
 
 `tests/class_rules.test.js` checks the page against the lessons' worked examples. The examples show that

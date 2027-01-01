@@ -12535,11 +12535,11 @@ function renderSummary() {
 }
 const TABS = [["chart", "Planets"], ["diagram", "Diagram"], ["cusps", "Cusps + CSL"], ["sig", "Significators"],
   ["dasha", "Dasha"], ["rp", "Ruling Planets"], ["pred", "Predictions"],
-  ["event", "Events"], ["when", "When"], ["subs", "249 Subs"]];
+  ["event", "Events"], ["when", "When"], ["remedy", "Remedies"], ["subs", "249 Subs"]];
 function buildTabs() {
   const t = document.getElementById("tabs"); t.innerHTML = "";
   TABS.forEach(kv => {
-    if (kv[0] === "event" && CTX.mode === "horary") return;
+    if ((kv[0] === "event" || kv[0] === "remedy") && CTX.mode === "horary") return;
     const btn = document.createElement("button"); btn.textContent = kv[1];
     btn.dataset.k = kv[0]; btn.onclick = () => showTab(kv[0]); t.appendChild(btn);
   });
@@ -12591,7 +12591,40 @@ function renderWhen() {
     + `tried on two questions from the lessons, it found the day in one and missed it in the other.</div>`;
   box.innerHTML = p.possible ? r : r.replace(/<table>[\s\S]*$/, "") + `<div class="note">No period in these dates qualifies.</div>`;
 }
+// ---- remedies (Rajiv ji, Lesson 39 and its write-up): Vedic custom, not KP ----
+const MOOL = { Sun: 5, Moon: 4, Mars: 1, Mercury: 6, Jupiter: 9, Venus: 7, Saturn: 11 };   // moolatrikona sign, Aries = 1
+const DEEDS = {
+  Sun: "serve your father; offer water to the Sun each morning; Surya namaskar; feed a cow wheat and jaggery on Sundays",
+  Moon: "serve your mother; give rice to the needy; keep fresh water out for birds; feed a cow on Mondays",
+  Mars: "be patient; help younger brothers, sisters and those who work for you; Hanuman Chalisa; meditation",
+  Mercury: "water a tulsi plant in the morning; give green fodder to cows; help students with books",
+  Jupiter: "water a peepal tree in the morning; serve your teacher; give bananas to the needy; feed birds",
+  Venus: "the write-up lists no separate act for Venus; prayer and charity in general",
+  Saturn: "help the needy; be considerate to those who work for you; give on Saturdays; water a peepal tree",
+  Rahu: "serve your parents; feed birds each morning; charity for people with leprosy",
+  Ketu: "feed street dogs; serve elderly people; pray to Ganesha"
+};
+const STONES = { Sun: "ruby", Moon: "pearl", Mars: "red coral", Mercury: "emerald", Jupiter: "yellow sapphire", Venus: "diamond or white sapphire", Saturn: "blue sapphire" };
+// Troublesome for a Lagna: planets whose moolatrikona sign falls in the 6th, 8th or 12th from it; Rahu and Ketu always.
+function troublesome(lagna) {
+  return Object.keys(MOOL).filter(p => [6, 8, 12].includes((MOOL[p] - lagna + 12) % 12 + 1)).concat("Rahu", "Ketu");
+}
 const RENDER = {
+  remedy: c => {
+    const signs = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
+    const bad = troublesome(signs.indexOf(c.cusps[0].sign) + 1), good = Object.keys(MOOL).filter(p => !bad.includes(p));
+    const hard = p => { const q = KCLASS.readPlanet(c, p), h = [...q.star.strong, ...q.untenanted_cusps]; return [8, 12].filter(x => h.includes(x)); };
+    return `<div class="note">This is Vedic custom, which the class teaches beside KP; KP itself has no remedies. It is a matter of faith: nothing here is proven to change events, `
+      + `and it does not replace a doctor, a lawyer or a financial adviser. The acts of service cost little or nothing.</div>`
+      + `<div class="pred"><h3>Planets to appease for a ${c.cusps[0].sign} Ascendant</h3><ul>${bad.map(p => `<li><b>${p}:</b> ${DEEDS[p]}.</li>`).join("")}</ul>`
+      + `<div class="small">The class says not to wear the stones of these planets.</div></div>`
+      + `<div class="pred"><h3>For everyone</h3><ul><li>Share a little of your breakfast with birds and keep fresh water out for them.</li>`
+      + `<li>Serve parents, parents-in-law and teachers; help old people and poor students.</li></ul></div>`
+      + `<div class="pred"><h3>When a difficult house is running</h3><ul><li><b>6th:</b> give some time to helping at a hospital.</li><li><b>8th:</b> study, research or astrology.</li>`
+      + `<li><b>12th:</b> charity, hospital visits, work with far places.</li></ul></div>`
+      + `<div class="pred"><h3>Helpful planets and their stones</h3><ul>${good.map(p => `<li><b>${p}:</b> ${STONES[p]}${hard(p).length ? ` - but ${p} also gives house ${hard(p).join(" and ")} in this chart, so the class would check first` : ""}.</li>`).join("")}</ul>`
+      + `<div class="small">Only for a planet that is weak in the chart, which this page does not judge. No one needs a stone; do not borrow or spend heavily for one.</div></div>`;
+  },
   when: c => {
     const now = new Date(), end = new Date(now.getTime() + 5 * 365.25 * 86400000);
     setTimeout(renderWhen, 0);
