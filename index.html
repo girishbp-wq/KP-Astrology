@@ -11380,11 +11380,14 @@ let BTR_EVENTS = [];
     hq.appendChild(o);
   });
 })();
+// The cusp whose sub-lord must promise the event: the one the Horary tab judges it by. Litigation is not in that
+// table; the event groupings judge it by the 6th.
+function btrEventCusp(type) { return type === "Litigation / court" ? 6 : KPredict.HORARY_EVENTS[type][0]; }
 function addBtrEvent() {
   const type = document.getElementById("bevType").value;
   const date = document.getElementById("bevDate").value;
   if (!date) { alert("Pick a date for the event."); return; }
-  BTR_EVENTS.push({ label: type, houses: KBTR.EVENT_CATALOG[type], date });
+  BTR_EVENTS.push({ label: type, houses: KBTR.EVENT_CATALOG[type], cusp: btrEventCusp(type), date });
   renderBtrEvents();
 }
 function removeBtrEvent(i) { BTR_EVENTS.splice(i, 1); renderBtrEvents(); }
@@ -11763,7 +11766,7 @@ function runTiming() {
 function runBTREvents(birth, judge, win) {
   const events = BTR_EVENTS.map(e => {
     const d = e.date.split("-").map(Number);
-    return { label: e.label, houses: e.houses,
+    return { label: e.label, houses: e.houses, cusp: e.cusp,
       when: new Date(Date.UTC(d[0], d[1] - 1, d[2], 12, 0)) };
   });
   const res = KBTR.rectifyWithEvents(birth, judge, win, events, 30, 3);
@@ -11780,17 +11783,20 @@ function runBTREvents(birth, judge, win) {
     + `</span></div><ul>`
     + b.event_detail.map(d => `<li>${esc(d.label)} (${d.when}): Dasa ${d.dasha} `
       + `-> ${d.levels_signifying}/${d.levels} levels signify `
-      + `${d.houses.join(",")} ${d.explained ? "" : "(weak)"}</li>`).join("")
+      + `${d.houses.join(",")} ${d.explained ? "" : "(weak)"}; `
+      + `cusp ${d.cusp} sub-lord ${d.csl} signifies ${d.csl_hits.join(",") || "none of them"}</li>`).join("")
     + `</ul></div>`;
-  r += `<table><tr><th>Time</th><th>Ascendant</th><th>RP</th><th>Events</th>`
+  r += `<table><tr><th>Time</th><th>Ascendant</th><th>RP</th><th>Events</th><th>Cusps</th>`
     + `<th>Fit</th><th>Score</th></tr>`;
   res.candidates.slice(0, 16).forEach(c => {
     r += `<tr><td><b>${c.time}</b></td><td>${c.asc_sign} ${c.asc_dms}</td>`
       + `<td>${c.rp_match}/4</td><td>${c.events_explained}/${c.n_events}</td>`
+      + `<td>${c.cuspal_promise}/${c.n_events}</td>`
       + `<td>${c.event_fit.toFixed(2)}</td><td>${c.score.toFixed(2)}</td></tr>`;
   });
   r += `</table><div class="note">Ranked by RP Lagna-chain match plus how well `
-    + `each candidate's Dasa explains your events. The RP chain is primary; `
+    + `each candidate's Dasa explains your events (Events, Fit) and how well the `
+    + `sub-lord of each event's cusp signifies it (Cusps). The RP chain is primary; `
     + `events confirm and refine, and become decisive over wider windows.</div>`;
   document.getElementById("tabs").innerHTML = "";
   document.getElementById("view").innerHTML = r;

@@ -134,6 +134,15 @@ lords are the Moon's star, sub and sub-sub lords (left out: a Moon within 1″ o
 boundary, where the chart table rounds boundaries down to whole arc-seconds and the timeline
 does not).
 
+### Birth time correction: the cusp test
+
+When known events are added on the birth time page, each candidate time is scored on two
+things per event: whether the running dasha lords signify the event's houses, and whether
+the sub-lord of the event's cusp does. The page used to leave out the cusp, so the second
+test never ran. It now takes the cusp from the table the Horary tab judges the event by
+(litigation: the 6th), and shows it in the event lines and a "Cusps" column.
+`tests/btr_event_cusp.test.js` checks this through the page's own functions.
+
 ## Astrologer location & Ruling Planets
 
 Ruling Planets are, per KP, taken for the moment **and place of judgement** —
