@@ -10169,6 +10169,14 @@ function planetPositions(time, jd){
   }
   return {pos:out, ay};
 }
+// The day a retrograde planet turns direct, to the hour; the moment itself if it already moves forward.
+function turnsDirect(name, ms){
+  const lon=t=>siderealLon(BODY[name],Astronomy.MakeTime(new Date(t)),2440587.5+t/86400000), HOUR=3600000;
+  const back=t=>((lon(t+12*HOUR)-lon(t-12*HOUR)+540)%360)-180<0;
+  let a=ms; if(!back(a)) return new Date(a);
+  while(back(a+5*24*HOUR)) a+=5*24*HOUR;
+  let b=a+5*24*HOUR; while(b-a>HOUR){ const m=(a+b)/2; if(back(m)) a=m; else b=m; }
+  return new Date(b); }
 function obliquity(jd){ // true obliquity of date (deg) - mean + small nutation approx
   const T=(jd-2451545.0)/36525.0;
   const eps0=23.439291111 - 0.0130041667*T - 1.638889e-7*T*T + 5.036111e-7*T*T*T;
@@ -10320,7 +10328,7 @@ function currentDasha(timeline, when){ const chain=[]; let nodes=timeline;
   while(nodes&&nodes.length){ let act=null; for(const n of nodes){ if(n.start<=when&&when<n.end){act=n;break;} }
     if(!act) break; chain.push([act.lord,act.level]); nodes=act.children; } return chain; }
 
-return {PLANETS,RASIS,NAKS,resolve,build249,buildChart,ayanamsa,moonSidereal,siderealLon,geocentricLat,
+return {turnsDirect,PLANETS,RASIS,NAKS,resolve,build249,buildChart,ayanamsa,moonSidereal,siderealLon,geocentricLat,
         cuspalSignificators,strongestCuspal,housesSignifiedBy,houseSignificators,planetMarker,isSelfStar,isUntenanted,
         planetSignifies,sigHouses,rulingPlanets,moonBalance,mahadashaTimeline,currentDasha,
         MOVABLE,FIXED,DUAL,BARREN,RASI_LORD,dms,norm};
@@ -10487,6 +10495,17 @@ function gulbarga(numberLords, rpChart) {
     reasons: [`The number's sub lord ${numberLords.sub_lord} ${one ? "is" : "is not"} the star lord of the moment's Ascendant or Moon (${first.join(", ")}).`,
       `The number's sign, star and sub lords (${numberLords.sign_lord}, ${numberLords.star_lord}, ${numberLords.sub_lord}) ${two ? "are all" : "are not all"} ruling planets (${rps.join(", ")}).`] };
 }
+// When a planet held back by retrogression is free: the day it, or the star lord it sits under, turns direct (null = not held).
+// Only for a question: in a birth chart the class gives retrogression no weight.
+function freeFrom(c, p) {
+  const q = c.planets[p], held = [];
+  if (!isNode(p) && q.retrograde) held.push(p);
+  if (!isNode(q.star_lord) && q.star_lord !== p && c.planets[q.star_lord].retrograde) held.push(q.star_lord);
+  if (!held.length || !c.when) return null;
+  const w = c.moment && c.moment.when || c.when, t = Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute, w.second || 0);
+  return new Date(Math.max(...held.map(n => KP.turnsDirect(n, t))));
+}
+const dayOf = d => d ? ` (about ${d.toISOString().slice(0, 10)})` : "";
 function horary(c, cusp, give, deny) {
   const j = judgeCusp(c, cusp, give, deny), csl = c.planets[j.csl], steps = [];
   const wide = [...new Set([...give, cusp])];
@@ -10495,14 +10514,16 @@ function horary(c, cusp, give, deny) {
   steps.push({ ok: genuine, text: `The Moon ${genuine ? "reflects" : "does not reflect"} the question (Moon: ${list(moon.star.all)}; through its sub lord: ${list(moon.sub.all)}).` });
   const waits = !isNode(j.csl) && csl.retrograde;
   const sl = csl.star_lord, blocked = !isNode(sl) && sl !== j.csl && c.planets[sl].retrograde;
-  steps.push({ ok: !waits && !blocked, text: blocked ? `The cusp's sub lord ${j.csl} is in the star of retrograde ${sl}: the matter does not come through.`
-    : waits ? `The cusp's sub lord ${j.csl} is retrograde: nothing before it turns direct.` : `The cusp's sub lord ${j.csl} is not retrograde, nor in the star of a retrograde planet.` });
+  steps.push({ ok: !waits && !blocked, text: blocked && waits ? `The cusp's sub lord ${j.csl} and its star lord ${sl} are both retrograde: it does not happen as things stand. The question can be asked again after both turn direct${dayOf(freeFrom(c, j.csl))}.`
+    : blocked ? `The cusp's sub lord ${j.csl} is in the star of retrograde ${sl}: not now, and later only with great difficulty. The question can be asked again after ${sl} turns direct${dayOf(freeFrom(c, j.csl))}.`
+    : waits ? `The cusp's sub lord ${j.csl} is retrograde: nothing before it turns direct${dayOf(freeFrom(c, j.csl))}.` : `The cusp's sub lord ${j.csl} is not retrograde, nor in the star of a retrograde planet.` });
   steps.push({ ok: j.grade >= 2, text: `Cusp ${cusp}, sub lord ${j.csl}: ${j.verdict.toLowerCase()}.` });
   const w11 = judgeCusp(c, 11, [...new Set([...give, 11])], deny), w1 = judgeCusp(c, 1, [...new Set([...give, 11])], deny);
   steps.push({ ok: w11.grade >= 2, text: `11th cusp (fulfilment of the wish), sub lord ${w11.csl}: ${w11.grade >= 2 ? "supports it" : "does not support it"}.` });
   steps.push({ ok: w1.grade >= 2, text: `1st cusp (the person ${c.turned ? "the question is about" : "asking"}), sub lord ${w1.csl}: ${w1.grade >= 2 ? "supports it" : "does not support it"}.` });
   let outcome;
-  if (j.grade === 0 || blocked) outcome = "No";
+  if (j.grade === 0 || (blocked && waits)) outcome = "No";
+  else if (blocked) outcome = "Not now";
   else if (j.grade === 1 || (w11.grade < 2 && w1.grade < 2)) outcome = "Unlikely";
   else if (waits) outcome = "Yes, but only after a wait";
   else if (j.grade === 3 && w11.grade >= 2) outcome = "Yes";
@@ -10530,6 +10551,7 @@ function periods(c, opts) {
   const birth = new Date(Date.UTC(c.when.year, c.when.month - 1, c.when.day, c.when.hour, c.when.minute, c.when.second || 0));
   const tl = KP.mahadashaTimeline(birth, c.planets.Moon.longitude, 3, 120);
   const fit = {}; P.forEach(p => { fit[p] = lordFit(c, p, opts.give, opts.deny); });
+  const free = {}; P.forEach(p => { free[p] = c.moment ? +(freeFrom(c, p) || 0) : 0; });
   const need = opts.need || [], rps = opts.rps || [], out = []; let total = 0;
   for (const d of tl) for (const b of d.children) for (const a of b.children) {
     if (a.end <= opts.from || a.start >= opts.to) continue;
@@ -10539,9 +10561,13 @@ function periods(c, opts) {
     // the period lord only has to allow the event; the two lords under it have to give it
     const ok = f[0].grade >= 1 && f[1].ok && f[2].ok && need.every(h => covered.includes(h));
     if (!ok) continue;
+    const start = new Date(Math.max(a.start, opts.from, free[b.lord], free[a.lord])), end = new Date(Math.min(a.end, opts.to));
+    if (start >= end) continue;                            // a question: its lord is still held back by retrogression
     const ruling = f.filter(x => rps.includes(x.planet)).length;
-    out.push({ lords: [d.lord, b.lord, a.lord], start: new Date(Math.max(a.start, opts.from)), end: new Date(Math.min(a.end, opts.to)),
-      covered, ruling, score: f.reduce((s, x) => s + Math.max(-4, Math.min(8, x.score)), 0) + ruling * 4 });
+    // a bhukti lord that both gives and denies is trusted only when it is a ruling planet
+    const unsure = rps.length > 0 && f[1].grade < 3 && !rps.includes(b.lord);
+    out.push({ lords: [d.lord, b.lord, a.lord], start, end, covered, ruling, unsure,
+      score: f.reduce((s, x) => s + Math.max(-4, Math.min(8, x.score)), 0) + ruling * 4 - (unsure ? 4 : 0) });
   }
   const ranked = out.slice().sort((x, y) => y.score - x.score || x.start - y.start);
   return { total, possible: out.length, ranked: opts.max ? ranked.slice(0, opts.max) : ranked, fit };
@@ -10558,7 +10584,7 @@ function days(c, opts) {
   for (const d of KP.mahadashaTimeline(birth, c.planets.Moon.longitude, 5, 120)) for (const b of d.children) for (const a of b.children) {
     const x = wanted.get([d.lord, b.lord, a.lord].join()); if (!x || a.end <= x.start || a.start >= x.end) continue;
     for (const s of a.children) if (cast.includes(s.lord)) for (const q of s.children) {
-      if (!cast.includes(q.lord) || q.lord === s.lord || q.start < opts.from || q.start >= opts.to) continue;
+      if (!cast.includes(q.lord) || q.lord === s.lord || q.start < x.start || q.start >= x.end) continue;
       out.push({ lords: [d.lord, b.lord, a.lord, s.lord, q.lord], start: q.start, end: q.end, covered: x.covered, score: 2 * power(s.lord) + power(q.lord) + x.score / 100 });
     }
   }
@@ -10596,7 +10622,7 @@ function birthTimeCheck(c, rps) {
   return { lagnaHit, bornHit, genetic, moonTie, needed: lagnaHit.length < 2 };   // two of the Lagna's three lords; the longer birth list matches too easily to decide
 }
 
-return { days, rotate, readPlanet, fitChain, birthTimeCheck, starLevel, agentsOf, weigh, judgeCusp, explain, GRADE, dayLord, rulingPlanets, usable, gulbarga, horary, lordFit, periods, list, nums, CONJ };
+return { days, freeFrom, rotate, readPlanet, fitChain, birthTimeCheck, starLevel, agentsOf, weigh, judgeCusp, explain, GRADE, dayLord, rulingPlanets, usable, gulbarga, horary, lordFit, periods, list, nums, CONJ };
 });
 </script>
 <script>/* KP prediction modules (browser/Node) - mirrors kp_engine/predictions.py.
@@ -10857,7 +10883,7 @@ function horary(c,pc,eventHouses,opts){ opts=opts||{};
   const deny=opts.deny||against(eventHouses), h=R.horary(c,pc,eventHouses,deny), j=h.judged;
   const reasons=h.steps.map(x=>(x.ok?"\u2713 ":"\u2717 ")+x.text).concat(j.reasons);
   let outcome=h.outcome;
-  if(opts.noRetro&&h.waits&&outcome!=="No"){ outcome="No"; reasons.push("For a child, the cusp's sub lord must not be retrograde: the class reads this as denied."); }
+  if(opts.noRetro&&(h.waits||h.blocked)&&outcome!=="No"){ outcome="No"; reasons.push("For a child, the cusp's sub lord must not be retrograde or in the star of a retrograde planet: the class reads this as denied."); }
   let yesno=null; if(c.moment){ yesno=R.gulbarga(c.number_cusp||c.cusps[0],c.moment); }
   return {topic:"Horary judgement",primary_cusp:pc,csl:j.csl,promised:j.grade>=2,query_genuine:h.genuine,eleventh_positive:h.eleventh.grade>=2,outcome,reasons,yesno,deny};
 }
@@ -10922,10 +10948,10 @@ function horaryForEvent(c, label) {
   const rule = HORARY_RULES[label] || {};
   const give = rule.give || houses, tries = label === "New job / employment" || label === "Property sale"
     ? [cusp, label === "Property sale" ? 4 : 10] : [cusp];   // either of these cusps may carry the matter
-  const rank = { "Yes": 5, "Yes, with delay or obstacles": 4, "Yes, but only after a wait": 3, "Unlikely": 2, "No": 1 };
+  const rank = { "Yes": 5, "Yes, with delay or obstacles": 4, "Yes, but only after a wait": 3, "Not now": 2.5, "Unlikely": 2, "No": 1 };
   const res = tries.map(h => horary(c, h, give, rule)).sort((a, b) => rank[b.outcome] - rank[a.outcome])[0];
   res.question = label; res.event_houses = give; res.adverse = adverse;
-  res.answer = adverse ? { "Yes": "Yes - the event is indicated", "No": "No - not indicated", "Unlikely": "Unlikely - not clearly indicated" }[res.outcome]
+  res.answer = adverse ? { "Yes": "Yes - the event is indicated", "No": "No - not indicated", "Unlikely": "Unlikely - not clearly indicated", "Not now": "Not now - held back at present" }[res.outcome]
     || "Possible - indicated, but not clearly" : res.outcome;
   return res;
 }
@@ -12430,7 +12456,8 @@ function renderWhen() {
     + `The list puts first the periods whose lords give the houses most clearly and are Ruling Planets.</div>`;
   r += `<table><tr><th>Dasa / Bhukti / Antara</th><th>From</th><th>To</th><th>Houses covered</th><th>Ruling</th><th>Likeliest day in it</th></tr>`
     + p.ranked.slice(0, 12).map(x => `<tr><td><b>${x.lords.join(" / ")}</b></td><td>${dayText(x.start)}</td><td>${dayText(x.end)}</td>`
-      + `<td>${x.covered.join(", ")}</td><td>${x.ruling} of 3</td><td>${bestDay(x)}</td></tr>`).join("") + `</table>`
+      + `<td>${x.covered.join(", ")}</td><td>${x.ruling} of 3${x.unsure ? " *" : ""}</td><td>${bestDay(x)}</td></tr>`).join("") + `</table>`
+    + (p.ranked.slice(0, 12).some(x => x.unsure) ? `<div class="note">* The bhukti lord both gives and denies the event and is not a Ruling Planet, so the class would pass it over unless nothing better is found.</div>` : "")
     + `<div class="note">The day is where the two finer lords are the strongest Ruling Planets that can give the event. It helps only once the right period is known: `
     + `tried on two questions from the lessons, it found the day in one and missed it in the other.</div>`;
   box.innerHTML = p.possible ? r : r.replace(/<table>[\s\S]*$/, "") + `<div class="note">No period in these dates qualifies.</div>`;

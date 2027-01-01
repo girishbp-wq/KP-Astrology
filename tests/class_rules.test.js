@@ -150,6 +150,20 @@ test("within the lesson's period the two strongest ruling planets name the weddi
   assert.equal(arr(q.lords).slice(3).join(), "Saturn,Moon");
   assert.ok(Math.abs(q.start - new Date("2004-07-02")) < 1.5 * 86400000, q.start.toISOString());
 });
+test("the day a retrograde planet turns direct", () => {
+  for (const [p, from, day] of [["Mercury", "2025-07-20", "2025-08-11"], ["Jupiter", "2004-04-24", "2004-05-05"], ["Saturn", "2025-07-14", "2025-11-28"]])
+    assert.equal(KP.turnsDirect(p, +new Date(from)).toISOString().slice(0, 10), day);
+});
+test("retrogression in a question: one planet held back is a wait or 'not now', both is no; a birth chart ignores it", () => {
+  const c = ask(165, [2004, 4, 24, 10, 56, 43], PORT_BLAIR), s = c.cusps[6].sub_lord, star = c.planets[s].star_lord;
+  const give = [2, 5, 7, 8, 11], deny = [1, 4, 6, 10, 12], set = (a, b) => { c.planets[s].retrograde = a; c.planets[star].retrograde = b; return KCLASS.horary(c, 7, give, deny).outcome; };
+  assert.notEqual(star, s);
+  assert.match(set(false, false), /^Yes/); assert.equal(set(true, false), "Yes, but only after a wait");
+  assert.equal(set(false, true), "Not now"); assert.equal(set(true, true), "No");
+  const span = { give, deny, need: [7], from: new Date("2004-04-24"), to: new Date("2005-04-24") };
+  const held = arr(KCLASS.periods(c, span).ranked).filter(q => q.lords[1] === s || q.lords[2] === s);
+  held.forEach(q => assert.ok(q.start >= KCLASS.freeFrom(c, s)));
+});
 test("no reading breaks: every prediction, event and question on a natal and a horary chart", () => {
   const n = at([1990, 6, 15, 8, 30]), h = ask(100, [2024, 3, 3, 10, 0, 0]);
   for (const c of [n, h]) for (const r of [KPredict.marriage(c), KPredict.progeny(c), KPredict.progeny(c, 1, true), KPredict.profession(c), KPredict.health(c),
