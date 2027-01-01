@@ -10547,6 +10547,25 @@ function periods(c, opts) {
   return { total, possible: out.length, ranked: opts.max ? ranked.slice(0, opts.max) : ranked, fit };
 }
 
+// ---- the day: the two finer levels, chosen by the ruling planets ----
+// The class lists the planets that could give the event and lets the ruling planets choose: the sookshma lord is the
+// strongest ruling planet among them, the prana lord the next strongest. `periods` names the antaras worth searching.
+function days(c, opts) {
+  const birth = new Date(Date.UTC(c.when.year, c.when.month - 1, c.when.day, c.when.hour, c.when.minute, c.when.second || 0));
+  const found = periods(c, Object.assign({}, opts, { max: 0 })), fit = found.fit, out = [];
+  const cast = opts.rps.filter(p => fit[p].ok), power = p => 1 - cast.indexOf(p) / (cast.length + 1);
+  const wanted = new Map(found.ranked.map(x => [x.lords.join(), x]));
+  for (const d of KP.mahadashaTimeline(birth, c.planets.Moon.longitude, 5, 120)) for (const b of d.children) for (const a of b.children) {
+    const x = wanted.get([d.lord, b.lord, a.lord].join()); if (!x || a.end <= x.start || a.start >= x.end) continue;
+    for (const s of a.children) if (cast.includes(s.lord)) for (const q of s.children) {
+      if (!cast.includes(q.lord) || q.lord === s.lord || q.start < opts.from || q.start >= opts.to) continue;
+      out.push({ lords: [d.lord, b.lord, a.lord, s.lord, q.lord], start: q.start, end: q.end, covered: x.covered, score: 2 * power(s.lord) + power(q.lord) + x.score / 100 });
+    }
+  }
+  out.sort((x, y) => y.score - x.score || x.start - y.start);
+  return { cast, possible: out.length, ranked: opts.max ? out.slice(0, opts.max) : out };
+}
+
 // ---- fitting a Lagna or Moon to the ruling planets ----
 // The class fills sign, star, sub and sub-sub from the ruling planets, the strongest first, each used once. A level scores
 // by how strong a ruling planet holds it; the second use of the same planet counts half; reserves count half.
@@ -10577,7 +10596,7 @@ function birthTimeCheck(c, rps) {
   return { lagnaHit, bornHit, genetic, moonTie, needed: lagnaHit.length < 2 };   // two of the Lagna's three lords; the longer birth list matches too easily to decide
 }
 
-return { rotate, readPlanet, fitChain, birthTimeCheck, starLevel, agentsOf, weigh, judgeCusp, explain, GRADE, dayLord, rulingPlanets, usable, gulbarga, horary, lordFit, periods, list, nums, CONJ };
+return { days, rotate, readPlanet, fitChain, birthTimeCheck, starLevel, agentsOf, weigh, judgeCusp, explain, GRADE, dayLord, rulingPlanets, usable, gulbarga, horary, lordFit, periods, list, nums, CONJ };
 });
 </script>
 <script>/* KP prediction modules (browser/Node) - mirrors kp_engine/predictions.py.
@@ -10608,6 +10627,8 @@ function marriage(c){
   const j=R.judgeCusp(c,7,MARRY,UNMARRY), s=j.csl, S=sig(c,s), reasons=j.reasons.slice();
   if(j.grade>0&&firmly(j,6)) reasons.push("House 6, the chief denier of marriage, is strong: expect delay, or trouble after marriage.");
   if(j.grade>0&&gives(j,12)) reasons.push("House 12 puts hurdles in the way; by itself it does not deny marriage.");
+  const wish=R.judgeCusp(c,11,MARRY,UNMARRY);
+  reasons.push(`The wish to marry, 11th sub lord ${wish.csl}: ${wish.grade>=2?"present":"weak - ask whether the person wants to marry before promising it"}.`);
   const j5=R.judgeCusp(c,5,[5,7,11],[4]);
   const love=(gives(j5,7)||gives(j,5)&&gives(j,7)) && j5.grade>0;
   const failed=j5.read.star.strong.includes(4)&&j5.read.star.all.includes(5);
@@ -10636,6 +10657,7 @@ function progeny(c,n,husband){ n=n||1; const h=(husband&&n===1)?11:(CHILD[n]||5)
   return {topic:`Progeny (child #${n}${husband?", husband's chart":""})`,csl:s,csl_signifies:[...S].sort((a,b)=>a-b),promised:j.grade>=2,grade:j.grade,verdict:j.verdict,reasons};
 }
 const PROF={1:"confidence; govt/administration/self-practice",2:"finance inst., family business, jewellery, hospitality",3:"self-employment, PR, IT, media, telecom, marketing",4:"education/real-estate/vehicles, teaching, vaastu",5:"finance advisor, broker, CA, consultancy, astrologer",6:"law, credit/finance, health services, banking",7:"hotels, tourism, partnership, foreign ventures, retail",8:"insurance, occult/astrology, engineering, surgery",9:"foreign travel, higher-ed, religion/law, judge",10:"govt service, politics, administration, industry",11:"financial inst., cooperatives, NGOs/social service",12:"foreign ventures, diplomat, prisons, export-import"};
+const PLINE={Sun:"government, administration, medicine",Moon:"public dealing, liquids, food, travel",Mars:"engineering, surgery, uniformed service, property",Mercury:"accounts, writing, trade, communication",Jupiter:"teaching, law, finance, medicine",Venus:"arts, luxury goods, vehicles, hospitality",Saturn:"labour, mining, land, steady service",Rahu:"foreign links, technology, unusual lines",Ketu:"computing, healing, spiritual work"};
 function profession(c){ const WORK=[2,6,7,10,11];
   const j=R.judgeCusp(c,10,WORK,[1,5,9]), s=j.csl, S=sig(c,s), reasons=j.reasons.slice();
   const job=gives(j,6),biz=gives(j,7),self=gives(j,3)||gives(j,5);
@@ -10645,6 +10667,11 @@ function profession(c){ const WORK=[2,6,7,10,11];
   if(self)reasons.push("It reaches 3 or 5: self-employment or a creative or advisory line.");
   if(firmly(j,5)||firmly(j,9)) reasons.push("House 5 or 9 is strong too: changes of job are likely.");
   const hints=both(j).filter(h=>firmly(j,h)&&PROF[h]).map(h=>`H${h}: ${PROF[h]}`);
+  const star=c.planets[s].star_lord, lead=[...new Set([s,star,j.read.sub_lord])];
+  reasons.push("Planets that colour the work: "+lead.map(p=>`${p} (${PLINE[p]})`).join("; ")+".");
+  const used=[5,8,12].filter(h=>gives(j,h));
+  if(used.length) reasons.push(`It also reaches ${used.join(", ")}. These hold back most careers, but not work that belongs to them: medicine and hospitals, insurance, research, advising, teaching, charity or work abroad.`);
+  reasons.push("Before predicting, check that past events (first job, a move, a promotion) fit the periods in the chart. If they do not, the birth time is doubtful.");
   reasons.push("Fields its strong houses point to: "+(hints.join("; ")||"none stands out")+".");
   const mode= j.grade===0?"No settled work shown":biz&&job?"Job and business both possible":biz?"Business":job?"Service/Job":self?"Self-employment":"Work promised, type not clear";
   return {topic:"Profession",csl:s,csl_signifies:[...S].sort((a,b)=>a-b),mode,grade:j.grade,career_field_hints:hints,reasons,
@@ -10835,7 +10862,7 @@ function horary(c,pc,eventHouses,opts){ opts=opts||{};
   return {topic:"Horary judgement",primary_cusp:pc,csl:j.csl,promised:j.grade>=2,query_genuine:h.genuine,eleventh_positive:h.eleventh.grade>=2,outcome,reasons,yesno,deny};
 }
 // Where the class names the denying houses itself
-const HORARY_RULES={"Marriage":{deny:[1,4,6,10,12],give:[2,5,7,8,11]},"Love marriage":{deny:[4,6,10,12]},
+const HORARY_RULES={"Marriage":{deny:[1,4,6,10,12],give:[2,5,7,8,11]},"Love marriage":{deny:[4,6,10,12]},"Second marriage":{deny:[1,6,10,12]},
   "Child birth":{deny:[1,4,10],noRetro:true},"Child birth (the husband asks)":{deny:[1,4,10],noRetro:true},"Pregnancy":{deny:[1,4,10],noRetro:true},"Second child":{deny:[1,4,10]},"Third child":{deny:[1,4,10]},
   "New job / employment":{deny:[1,5,9]},"Change of job":{deny:[4,8,12],give:[1,5,9,2,6,10]},"Promotion":{deny:[1,5,9,8,12]},"Business start":{deny:[1,5,9,12]},
   "Property purchase":{deny:[3,5,10]},"Vehicle purchase":{deny:[3,5,10]},"Property sale":{deny:[4,9,12],give:[3,5,10,11]},
@@ -10846,7 +10873,7 @@ const HORARY_EVENTS = {
   "Marriage": [7, [2, 7, 11], false],
   "Engagement": [7, [3, 9, 11], false],
   "Love marriage": [5, [2, 5, 7, 11], false],
-  "Second marriage": [9, [7, 9, 11], false],
+  "Second marriage": [2, [2, 7, 8, 11], false],
   "Divorce / separation": [7, [1, 6, 10], true],
   "Child birth": [5, [2, 5, 11], false],
   "Child birth (the husband asks)": [11, [2, 5, 11], false],
@@ -12391,6 +12418,9 @@ function renderWhen() {
     : KBTR.rulingPlanetSet({ y: J.y, mo: J.mo, d: J.d, h: J.h, mi: J.mi, s: J.s, tz: A.tz, lat: A.lat, lon: A.lon }).list;
   const names = rps.filter(x => !x.rejected && !x.reserve).map(x => x.planet);
   const j = KCLASS.judgeCusp(CHART, cusp, give, deny), p = KCLASS.periods(CHART, { give, deny, need, from, to, rps: names });
+  const fine = KCLASS.days(CHART, { give, deny, need, from, to, rps: names });
+  const bestDay = x => { const q = fine.ranked.find(y => y.lords.slice(0, 3).join() === x.lords.join() && y.start >= x.start && y.start < x.end);
+    return q ? `${dayText(q.start)} (${q.lords[3]} / ${q.lords[4]})` : "-"; };
   const days = p.ranked.reduce((n, x) => n + (x.end - x.start), 0), share = Math.round(100 * days / (to - from));
   let r = `<div class="pred"><h3>Promise in the chart: ${esc(j.verdict)}</h3><div class="small">Cusp ${cusp}, sub lord ${j.csl}. `
     + `Houses wanted: ${give.join(", ")}${deny.length ? "; against: " + deny.join(", ") : ""}. Ruling Planets: ${names.join(", ")}.</div></div>`;
@@ -12398,9 +12428,11 @@ function renderWhen() {
   r += `<div class="note">${p.possible} of ${p.total} periods qualify, covering <b>${share}%</b> of the time searched. `
     + (share > 40 ? "That is a large part, so a date falling inside one is weak evidence by itself. " : "")
     + `The list puts first the periods whose lords give the houses most clearly and are Ruling Planets.</div>`;
-  r += `<table><tr><th>Dasa / Bhukti / Antara</th><th>From</th><th>To</th><th>Houses covered</th><th>Ruling</th></tr>`
+  r += `<table><tr><th>Dasa / Bhukti / Antara</th><th>From</th><th>To</th><th>Houses covered</th><th>Ruling</th><th>Likeliest day in it</th></tr>`
     + p.ranked.slice(0, 12).map(x => `<tr><td><b>${x.lords.join(" / ")}</b></td><td>${dayText(x.start)}</td><td>${dayText(x.end)}</td>`
-      + `<td>${x.covered.join(", ")}</td><td>${x.ruling} of 3</td></tr>`).join("") + `</table>`;
+      + `<td>${x.covered.join(", ")}</td><td>${x.ruling} of 3</td><td>${bestDay(x)}</td></tr>`).join("") + `</table>`
+    + `<div class="note">The day is where the two finer lords are the strongest Ruling Planets that can give the event. It helps only once the right period is known: `
+    + `tried on two questions from the lessons, it found the day in one and missed it in the other.</div>`;
   box.innerHTML = p.possible ? r : r.replace(/<table>[\s\S]*$/, "") + `<div class="note">No period in these dates qualifies.</div>`;
 }
 const RENDER = {

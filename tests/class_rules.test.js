@@ -143,6 +143,13 @@ test("the time search looks at the whole range before it cuts the list", () => {
   assert.equal(r.candidates.length, 5);
   for (let i = 1; i < 5; i++) assert.ok(r.candidates[i - 1].fit >= r.candidates[i].fit);
 });
+test("within the lesson's period the two strongest ruling planets name the wedding day", () => {
+  const c = ask(165, [2004, 4, 24, 10, 56, 43], PORT_BLAIR), rps = arr(KCLASS.rulingPlanets(c.moment)).filter(r => !r.rejected && !r.reserve).map(r => r.planet);
+  const d = KCLASS.days(c, { give: [2, 5, 7, 8, 11], deny: [1, 4, 6, 10, 12], need: [7], from: new Date("2004-04-24"), to: new Date("2005-04-24"), rps });
+  const q = arr(d.ranked).find(y => arr(y.lords).slice(0, 3).join() === "Mars,Ketu,Jupiter");
+  assert.equal(arr(q.lords).slice(3).join(), "Saturn,Moon");
+  assert.ok(Math.abs(q.start - new Date("2004-07-02")) < 1.5 * 86400000, q.start.toISOString());
+});
 test("no reading breaks: every prediction, event and question on a natal and a horary chart", () => {
   const n = at([1990, 6, 15, 8, 30]), h = ask(100, [2024, 3, 3, 10, 0, 0]);
   for (const c of [n, h]) for (const r of [KPredict.marriage(c), KPredict.progeny(c), KPredict.progeny(c, 1, true), KPredict.profession(c), KPredict.health(c),
