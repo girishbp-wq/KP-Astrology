@@ -166,6 +166,10 @@ select#event{font-size:13px}
           <div><label>Search from</label><input id="tstart" type="date"/></div>
           <div><label>Search to</label><input id="tend" type="date"/></div>
         </div>
+        <div class="row">
+          <div><label>Not before (one-day search, optional)</label><input id="tfrom" type="time"/></div>
+          <div><label>Not after (optional)</label><input id="tto" type="time"/></div>
+        </div>
         <label>Place where the event happens (city)</label>
         <input id="tcity" list="cities" placeholder="Type a city or town..." oninput="pickCity('t')"/>
         <div class="row">
@@ -11379,12 +11383,16 @@ function predictEvent(opts) {
   if (opts.withReserve) rp.set = new Set(rp.list.filter(r => !r.rejected).map(r => r.planet));
   const tz = opts.tz, lat = opts.lat, lon = opts.lon;
   let startMs = localMs(opts.start.y, opts.start.mo, opts.start.d, 0, 0, 0, tz);
-  const endMs = localMs(opts.end.y, opts.end.mo, opts.end.d, 23, 59, 0, tz);
+  let endMs = localMs(opts.end.y, opts.end.mo, opts.end.d, 23, 59, 0, tz);
   // Something due within one day: the Moon hardly moves, so only the Lagna is followed, from the moment of asking,
   // and all four of its lords must be ruling planets.
   const oneDay = endMs - startMs < 86400000, j = opts.judge;
   const asked = localMs(j.y, j.mo, j.d, j.h, j.mi, j.s || 0, tz);
   if (oneDay && asked > startMs && asked < endMs) startMs = asked;
+  // the hours in which it can really happen
+  const at = hm => localMs(opts.start.y, opts.start.mo, opts.start.d, hm[0], hm[1], 0, tz);
+  if (oneDay && opts.notBefore) startMs = Math.max(startMs, at(opts.notBefore));
+  if (oneDay && opts.notAfter) endMs = Math.min(endMs, at(opts.notAfter));
   const mws = oneDay ? [{ start: startMs, end: endMs, chain: null }]
     : moonTransitWindows(startMs, endMs, tz, lat, lon, rp.set, !!opts.moonStrict);
   const maxC = opts.maxCandidates || 40;
@@ -12263,6 +12271,8 @@ function runTiming() {
   const res = KTIME.predictEvent({ judge, tz, lat, lon,
     start: { y: ps[0], mo: ps[1], d: ps[2] }, end: { y: pe[0], mo: pe[1], d: pe[2] },
     eventHouses: eh, natal, moonStrict: document.getElementById("tmoonstrict").checked,
+    notBefore: gv("tfrom") ? gv("tfrom").split(":").map(Number) : null,
+    notAfter: gv("tto") ? gv("tto").split(":").map(Number) : null,
     maxCandidates: 60 });
   CHART = null; CTX = { mode: "timing" };
   document.getElementById("summary").innerHTML =
@@ -12281,8 +12291,8 @@ function runTiming() {
   if (res.with_reserve) r += `<div class="note">The main Ruling Planets alone gave no time, so the reserve ones (Ascendant sub lord, Moon sub lord, or a planet joined with a Ruling Planet) are used too. Treat these times as weaker.</div>`;
   if (!res.candidates.length && !res.same_day) r += `<div class="note"><b>No time in these dates fits the Ruling Planets.</b> Try a longer search.</div>`;
   if (res.same_day) r += `<div class="note">One day only, so the Moon is left out and the Lagna alone is followed${ps.join() === [J.y, J.mo, J.d].join() ? ", from the moment of asking" : ""}. `
-    + `Use common sense: skip any time that is too early for the distance to be covered. Ask only when it really matters; the class says a question asked as a test does not work.${res.candidates.length > 9 ? ` ${res.candidates.length} times fit here, so the rule narrows the day but does not single out one time.` : ""}`
-    + `${res.candidates.length ? "" : " <b>No time on this day has all four Lagna lords among the Ruling Planets.</b>"}</div>`;
+    + `Use common sense: fill in "Not before" and "Not after" with the hours in which it can really happen. Ask only when it really matters; the class says a question asked as a test does not work.${res.candidates.length > 9 ? ` ${res.candidates.length} times fit here, so the rule narrows the day but does not single out one time.` : ""}`
+    + `${res.candidates.length ? "" : " <b>No time in these hours has all four Lagna lords among the Ruling Planets.</b>"}</div>`;
   else r += `<h3 style="font-size:13px;color:var(--muted)">Candidate DATES (Moon transit)</h3>`
     + `<table><tr><th>From</th><th>To</th><th>Moon sign</th><th>Star</th><th>Sub</th><th>Fit</th></tr>`;
   res.moon_windows.forEach(w => {

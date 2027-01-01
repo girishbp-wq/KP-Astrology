@@ -219,6 +219,14 @@ test("the 11th never stands against a wish, and the class transfer example (hora
   for (const q of ["Foreign travel", "Foreign job / abroad", "Job transfer", "Engagement", "Higher education"])
     assert.ok(!arr(KPredict.horaryForEvent(c, q).deny).includes(11), q);
 });
+test("tomorrow's courier, within working hours (class example: came at 9:42)", () => {
+  const day = { y: 2021, mo: 4, d: 13 }, place = { tz: 5.5, lat: 23.35, lon: 85.33 };
+  const r = KTIME.predictEvent(Object.assign({ judge: Object.assign({ y: 2021, mo: 4, d: 12, h: 12, mi: 52, s: 0 }, place), start: day, end: day, notBefore: [9, 0], notAfter: [12, 0] }, place));
+  assert.ok(r.candidates.length <= 8 && r.candidates.every(c => c.from >= "2021-04-13 09:00" && c.to <= "2021-04-13 12:01"));
+  const best = arr(r.candidates).sort((a, b) => b.fit - a.fit)[0];
+  assert.match(best.from, /09:41/);
+  assert.deepEqual([best.lagna_sign, best.lagna_star, best.lagna_sub, best.lagna_subsub], ["Gemini", "Mars", "Moon", "Ketu"]);
+});
 test("no reading breaks: every prediction, event and question on a natal and a horary chart", () => {
   const n = at([1990, 6, 15, 8, 30]), h = ask(100, [2024, 3, 3, 10, 0, 0]);
   for (const c of [n, h]) for (const r of [KPredict.marriage(c), KPredict.progeny(c), KPredict.progeny(c, 1, true), KPredict.profession(c), KPredict.health(c),
