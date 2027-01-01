@@ -1,0 +1,130 @@
+// The rules of Rajiv Nath's KP lessons, as index.html applies them, against the lessons' own worked examples.
+// Charts are given as bare longitudes (no name, date or place of birth). Horary questions are given by number and moment.
+// These show that the page follows the lessons; they are not a measure of how often the rules come true.
+// Run: node --test tests/*.test.js
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const HTML = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8").replace(/\r\n/g, "\n");
+const BLOCKS = [...HTML.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+const ctx = vm.createContext({ console, Date, Math });
+ctx.window = ctx;
+BLOCKS.forEach((b, i) => {
+  if (i === 0 || /^window\.KP_GROUPINGS=/.test(b) || /^\/\* KP (Astrology - browser|class rules|prediction modules|geo parsing|transit event)/.test(b))
+    vm.runInContext(b, ctx, { filename: "block" + i });
+});
+const PAGE = BLOCKS[BLOCKS.length - 1];
+for (const name of ["obliquityDeg", "placidusFromARMC", "houseOfJS", "horaryChart"]) {
+  const at = PAGE.indexOf("function " + name + "("); vm.runInContext(PAGE.slice(at, PAGE.indexOf("\n}\n", at) + 2), ctx);
+}
+const { KP, KCLASS, KPredict, KTIME, KBTR, horaryChart } = ctx;
+const arr = x => Array.from(x);
+
+const SIGN = ["Ari", "Tau", "Gem", "Can", "Leo", "Vir", "Lib", "Sco", "Sag", "Cap", "Aqu", "Pis"];
+const lon = t => { const [s, d] = t.split(" "); const [a, b, c] = d.split("-").map(Number); return SIGN.indexOf(s) * 30 + a + b / 60 + (c || 0) / 3600; };
+function chartOf(planets, cusps) {
+  const at = cusps.map(lon), cs = at.map((l, i) => Object.assign({ house: i + 1, longitude: l }, KP.resolve(l))), out = {};
+  KP.PLANETS.forEach((n, i) => { const l = lon(planets[i]);
+    out[n] = Object.assign({ name: n, longitude: l, retrograde: false }, KP.resolve(l),
+      { house: ctx.houseOfJS(l, at), owns: cs.filter(c => c.sign_lord === n).map(c => c.house) }); });
+  return { planets: out, cusps: cs, asc: at[0] };
+}
+// a married mother of two with both a job and a business
+const A = chartOf(["Vir 6-50-10", "Cap 18-23-47", "Gem 19-49-22", "Leo 19-16-7", "Gem 11-8-57", "Leo 7-32-8", "Leo 2-0-12", "Vir 22-22-14", "Pis 22-22-14"],
+  ["Aqu 7-22-40", "Pis 16-10-4", "Ari 19-1-53", "Tau 15-58-13", "Gem 10-23-6", "Can 6-3-32", "Leo 7-22-40", "Vir 16-10-4", "Lib 19-1-53", "Sco 15-58-13", "Sag 10-23-6", "Cap 6-3-32"]);
+// no marriage and no work, to the age of 65
+const B = chartOf(["Leo 8-50-58", "Pis 21-25-30", "Aqu 29-5-46", "Vir 5-19-44", "Leo 16-40-3", "Gem 23-11-34", "Sco 3-31-23", "Sco 10-21-56", "Tau 10-21-56"],
+  ["Sco 4-15-5", "Sag 4-2-36", "Cap 6-11-13", "Aqu 9-46-12", "Pis 11-48-51", "Ari 9-53-15", "Tau 4-15-5", "Gem 4-2-36", "Can 6-11-13", "Leo 9-46-12", "Vir 11-48-51", "Lib 9-53-15"]);
+
+test("untenanted planets strongly give the cusps they are sub lord of", () => {
+  assert.deepEqual(arr(KCLASS.readPlanet(A, "Jupiter").untenanted_cusps), [2, 5, 10]);
+  assert.deepEqual(arr(KCLASS.readPlanet(A, "Saturn").untenanted_cusps), [4, 8, 11]);
+  assert.deepEqual(arr(KCLASS.readPlanet(A, "Jupiter").star.strong).filter(h => [2, 5, 11].includes(h)), [2, 5, 11]);
+});
+test("a planet in its own star with another planet there too is not untenanted", () => {
+  const s = KCLASS.readPlanet(B, "Saturn");
+  assert.equal(s.untenanted, false); assert.deepEqual(arr(s.untenanted_cusps), []);
+  assert.deepEqual(arr(s.star.all), [3, 4, 12]);
+});
+test("a node acts for the lord of its sign, and a planet in a node's star gives the node's results", () => {
+  const r = KCLASS.readPlanet(A, "Rahu");
+  assert.ok(r.acts_for.includes("Mercury"));
+  for (const h of [4, 5, 6, 7, 8, 9, 12]) assert.ok(r.star.all.includes(h), "Rahu gives " + h);
+  assert.ok(KCLASS.readPlanet(A, "Jupiter").star.all.includes(7), "Jupiter reaches 7 through its star lord Rahu");
+});
+test("promise: the mother of two against the one who never married or worked", () => {
+  assert.ok(KPredict.marriage(A).promised); assert.ok(KPredict.progeny(A).promised);
+  assert.match(KPredict.profession(A).mode, /Job and business/);
+  assert.equal(KPredict.marriage(B).verdict, "Not promised");
+  assert.match(KPredict.profession(B).mode, /No settled work/);
+});
+
+const RANCHI = [23.35, 85.33], MORADABAD = [28.84, 78.78], PORT_BLAIR = [11.67, 92.74];
+const ask = (n, [y, mo, d, h, mi, s], [la, lo] = RANCHI) => horaryChart(n, 5.5, la, lo, "", { y, mo, d, h, mi, s });
+test("a horary chart starts where the number's sub starts, and its cusps follow from that", () => {
+  const c = ask(149, [2020, 5, 29, 10, 28, 20]);       // printed: Sco 3-20-00 Ma/Sa/Sa; 2nd Sag 2-57-50; 10th Leo 7-49-54; 11th Vir 9-56-01 Venus
+  assert.ok(Math.abs(c.cusps[0].longitude - lon("Sco 3-20-00")) < 1e-6);
+  assert.ok(Math.abs(c.cusps[6].longitude - lon("Tau 3-20-00")) < 1 / 3600, "7th opposite the 1st");
+  for (const [i, t] of [[1, "Sag 2-57-50"], [9, "Leo 7-49-54"], [10, "Vir 9-56-01"]]) assert.ok(Math.abs(c.cusps[i].longitude - lon(t)) < 45 / 3600, t);
+  assert.equal(c.cusps[10].sub_lord, "Venus");
+  for (const [n, sign, star, sub] of [[63, "Cancer", "Jupiter", "Moon"], [175, "Sagittarius", "Ketu", "Mercury"]]) {
+    const q = ask(n, [2020, 9, 2, 6, 55, 32]).cusps[0]; assert.deepEqual([q.sign, q.star_lord, q.sub_lord], [sign, star, sub]); }
+});
+const QUESTIONS = [
+  ["Property sale", 63, [1994, 12, 10, 18, 37, 39], MORADABAD, true], ["Property purchase", 175, [2020, 9, 2, 6, 55, 32], RANCHI, true],
+  ["Marriage", 165, [2004, 4, 24, 10, 56, 43], PORT_BLAIR, true], ["New job / employment", 94, [2019, 7, 4, 10, 56, 0], RANCHI, true],
+  ["New job / employment", 164, [2020, 7, 8, 18, 34, 36], RANCHI, true], ["Property purchase", 27, [2020, 6, 17, 20, 2, 18], RANCHI, false]];
+for (const [q, n, when, place, yes] of QUESTIONS) test(`horary ${n}, ${q}: ${yes ? "it came" : "it did not come"}`, () => {
+  const a = KPredict.horaryForEvent(ask(n, when, place), q).answer;
+  assert.equal(/^Yes/.test(a), yes, a);
+});
+test("for a child, a retrograde sub lord on the cusp denies", () => {
+  const r = KPredict.horary(ask(149, [2020, 5, 29, 10, 28, 20]), 11, [2, 5, 11], { deny: [1, 4, 10], noRetro: true });
+  assert.equal(r.csl, "Venus"); assert.equal(r.outcome, "No");
+});
+test("the yes/no test needs the number's lords among the ruling planets", () => {
+  const c = ask(149, [2021, 7, 9, 10, 36, 6]);
+  assert.equal(KCLASS.gulbarga(c.cusps[0], c.moment).answer, "No");
+});
+
+const at = ([y, mo, d, h, mi, s], [la, lo] = RANCHI) => KP.buildChart({ year: y, month: mo, day: d, hour: h, minute: mi, second: s || 0, tz: 5.5, lat: la, lon: lo });
+test("the day lord changes at sunrise, not at midnight", () => {
+  assert.equal(KCLASS.dayLord(at([2021, 5, 16, 12, 22])), "Sun");       // a Sunday
+  assert.equal(KCLASS.dayLord(at([2021, 5, 16, 1, 0])), "Saturn");      // before its sunrise
+  assert.equal(KCLASS.dayLord(at([2021, 5, 16, 3, 0], [51.5, 0])), "Saturn");
+});
+test("ruling planets in order, with nodes, reserves and the retrograde rule", () => {
+  const r = KCLASS.rulingPlanets(at([2020, 8, 29, 12, 6, 18]));         // printed: Saturn, Mars, Venus, Jupiter/Ketu, Saturn; Venus set aside
+  assert.deepEqual(arr(r.filter(x => !x.reserve && !x.rejected).map(x => x.planet)), ["Saturn", "Mars", "Ketu", "Jupiter"]);
+  assert.equal(r[0].times, 2); assert.ok(r.find(x => x.planet === "Venus").rejected);
+});
+// The lesson's own pick, [moment of judgement, place] -> [day searched, from, minutes, minute picked], must lead the list.
+const PICKS = [["guest arrives 14:21", [2020, 8, 29, 12, 6, 18], RANCHI, [2020, 8, 29, 12, 33], 150, 107, RANCHI],
+  ["parcel at 9:41", [2021, 4, 12, 12, 52, 8], RANCHI, [2021, 4, 13, 9, 0], 180, 41, RANCHI],
+  ["birth at 9:34", [1995, 1, 3, 21, 30, 0], MORADABAD, [1952, 12, 17, 9, 15], 57, 19, [28.61, 77.2]]];
+for (const [name, judged, jp, [y, mo, d, h, mi], span, pick, place] of PICKS) test(`ruling planets pick the lesson's time: ${name}`, () => {
+  const rps = KCLASS.rulingPlanets(at(judged, jp)), all = [];
+  for (let t = 0; t <= span * 60; t += 10) { const u = new Date(Date.UTC(y, mo - 1, d, h, mi, t));
+    all.push([t, KCLASS.fitChain(rps, KBTR.ascendantChain({ y, mo, d, h: u.getUTCHours(), mi: u.getUTCMinutes(), s: u.getUTCSeconds(), tz: 5.5, lat: place[0], lon: place[1] })).score]); }
+  const top = Math.max(...all.map(a => a[1]));
+  assert.ok(all.some(a => a[1] === top && Math.abs(a[0] - pick * 60) <= 75), "best fit at minute " + (all.find(a => a[1] === top)[0] / 60).toFixed(1));
+});
+test("the time search looks at the whole range before it cuts the list", () => {
+  const r = KTIME.predictEvent({ judge: { y: 2021, mo: 5, d: 14, h: 8, mi: 55, s: 0, tz: 5.5, lat: 23.35, lon: 85.33 }, tz: 5.5, lat: 23.35, lon: 85.33,
+    start: { y: 2021, mo: 5, d: 14 }, end: { y: 2021, mo: 6, d: 14 }, maxCandidates: 5 });
+  assert.equal(r.candidates.length, 5);
+  for (let i = 1; i < 5; i++) assert.ok(r.candidates[i - 1].fit >= r.candidates[i].fit);
+});
+test("no reading breaks: every prediction, event and question on a natal and a horary chart", () => {
+  const n = at([1990, 6, 15, 8, 30]), h = ask(100, [2024, 3, 3, 10, 0, 0]);
+  for (const c of [n, h]) for (const r of [KPredict.marriage(c), KPredict.progeny(c), KPredict.progeny(c, 1, true), KPredict.profession(c), KPredict.health(c),
+    KPredict.longevity(c), KPredict.property(c), KPredict.property(c, "sale"), ...arr(KPredict.listEvents()).map(e => KPredict.analyseEvent(c, e))])
+    assert.doesNotMatch(JSON.stringify(r), /undefined|NaN/);
+  for (const q of KPredict.horaryEventsList()) assert.ok(KPredict.horaryForEvent(h, q).answer, q);
+  const p = KCLASS.periods(n, { give: [2, 7, 11], deny: [1, 6, 10], need: [7], from: new Date("2015-01-01"), to: new Date("2020-01-01") });
+  assert.ok(p.total > 0 && p.possible <= p.total);
+});

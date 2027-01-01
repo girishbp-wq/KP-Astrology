@@ -10304,84 +10304,339 @@ return {PLANETS,RASIS,NAKS,resolve,build249,buildChart,ayanamsa,moonSidereal,geo
         MOVABLE,FIXED,DUAL,BARREN,RASI_LORD,dms,norm};
 });
 </script>
+<script>/* KP class rules (browser/Node) - the rules of Rajiv Nath's KP lessons that weigh what a planet signifies:
+ * strength of each level, untenanted cuspal sub lords, node agency, the sub lord's verdict, ruling planets with
+ * reserves, the stepwise horary judgement with the Gulbarga yes/no test, and the periods in which an event can come. */
+(function (root, factory) {
+  const KP = (typeof require === "function") ? require("./kp_web.js") : root.KP;
+  const A = (typeof require === "function") ? require("./astronomy.js") : root.Astronomy;
+  const mod = factory(KP, A);
+  if (typeof module === "object" && module.exports) module.exports = mod;
+  else root.KCLASS = mod;
+})(typeof self !== "undefined" ? self : this, function (KP, Astronomy) {
+"use strict";
+const P = KP.PLANETS, NODES = ["Rahu", "Ketu"];
+const CONJ = 3 + 20 / 60;                                  // orb within which one planet acts for another
+const isNode = p => NODES.includes(p);
+const gap = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+const nums = it => [...new Set(it)].sort((a, b) => a - b);
+const list = it => nums(it).join(", ") || "none";
+
+// ---- what a planet signifies, and how strongly ----
+// strong: level A; B if nobody is in the planet's star, or it is in its own; C if the house is empty; D if the house is
+// empty and nobody is in the owner's star. Anything else at B, C or D still counts, weakly.
+const alone = (c, p) => !P.some(q => q !== p && c.planets[q].star_lord === p);   // no other planet in its star
+const freeHand = (c, p) => alone(c, p) || KP.isSelfStar(c, p);
+const isEmpty = (c, h) => !P.some(p => c.planets[p].house === h);
+function starLevel(c, p) {
+  const me = c.planets[p], sl = c.planets[me.star_lord], out = [];
+  const add = (house, level, strong) => out.push({ house, level, strong });
+  add(sl.house, "A", true);
+  add(me.house, "B", freeHand(c, p));
+  sl.owns.forEach(h => add(h, "C", isEmpty(c, h)));
+  me.owns.forEach(h => add(h, "D", isEmpty(c, h) && freeHand(c, p)));
+  if (alone(c, p)) c.cusps.forEach(q => { if (q.sub_lord === p) add(q.house, "U", true); });
+  return out;
+}
+// Rahu and Ketu act for the planet they are joined with and for the lord of their sign, and give all those planets give.
+function agentsOf(c, node) {
+  const at = c.planets[node];
+  const joined = P.filter(p => !isNode(p) && gap(c.planets[p].longitude, at.longitude) <= CONJ);
+  return [...new Set([...joined, at.sign_lord])];
+}
+function nodeLevel(c, node) {
+  const out = starLevel(c, node).map(e => Object.assign({ via: node }, e));
+  agentsOf(c, node).forEach(p => starLevel(c, p).filter(e => e.level !== "U").forEach(e => out.push(Object.assign({}, e, { via: p, level: "N" }))));
+  return out;
+}
+// Everything at the planet's own level: its four levels, its untenanted cusps, a node it stands for or sits in the star of.
+function ownLevel(c, p) {
+  if (isNode(p)) {
+    const star = c.planets[p].star_lord;
+    return nodeLevel(c, p).concat(isNode(star) && star !== p
+      ? nodeLevel(c, star).map(e => Object.assign({}, e, { level: "N", strong: false })) : []);
+  }
+  const star = c.planets[p].star_lord, out = starLevel(c, p).map(e => Object.assign({ via: p }, e));
+  // the node's results come too, at second hand
+  if (isNode(star)) nodeLevel(c, star).forEach(e => out.push(Object.assign({}, e, { level: "N", via: star, strong: false })));
+  return out;
+}
+const tidy = ev => {
+  const strong = nums(ev.filter(e => e.strong).map(e => e.house));
+  return { strong, weak: nums(ev.map(e => e.house)).filter(h => !strong.includes(h)), all: nums(ev.map(e => e.house)), evidence: ev };
+};
+function readPlanet(c, p) {
+  const sub = c.planets[p].sub_lord;
+  return { planet: p, sub_lord: sub, star: tidy(ownLevel(c, p)), sub: tidy(ownLevel(c, sub)),
+    untenanted: alone(c, p), self_star: KP.isSelfStar(c, p),
+    untenanted_cusps: alone(c, p) ? c.cusps.filter(q => q.sub_lord === p).map(q => q.house) : [],
+    acts_for: isNode(p) ? agentsOf(c, p) : [] };
+}
+
+// ---- weighing the houses that give an event against those that deny it ----
+const pull = (side, houses) => side.strong.filter(h => houses.includes(h)).length * 3
+  + side.weak.filter(h => houses.includes(h)).length;
+// grade: 3 promised, 2 promised with obstacles, 1 doubtful, 0 not promised
+function weigh(c, p, give, deny) {
+  const r = readPlanet(c, p);
+  const g1 = pull(r.star, give), d1 = pull(r.star, deny), g2 = pull(r.sub, give), d2 = pull(r.sub, deny);
+  const hit = (side, hs) => side.all.filter(h => hs.includes(h));
+  const subFor = g2 >= d2 && g2 > 0;
+  let grade;
+  if (!g1 && !g2) grade = 0;
+  else if (!d1) grade = g1 ? (subFor || !d2 ? 3 : 2) : (subFor ? 2 : 1);
+  else if (subFor) grade = 2;                              // a mixed sub lord: its own sub lord has the last word
+  else grade = g1 > d1 ? 2 : 1;
+  return { planet: p, read: r, grade, give_star: hit(r.star, give), deny_star: hit(r.star, deny),
+    give_sub: hit(r.sub, give), deny_sub: hit(r.sub, deny), g1, d1, g2, d2 };
+}
+const GRADE = ["Not promised", "Doubtful - the denying houses are stronger", "Promised, with delay or obstacles", "Promised"];
+function explain(w, give, deny) {
+  const r = w.read, out = [];
+  out.push(`${w.planet} signifies strongly ${list(r.star.strong)}` + (r.star.weak.length ? `; weakly ${list(r.star.weak)}` : "") + ".");
+  if (r.untenanted_cusps.length) out.push(`${w.planet} has no other planet in its star (untenanted), so it strongly gives the cusps it is sub lord of: ${list(r.untenanted_cusps)}.`);
+  if (r.acts_for.length) out.push(`${w.planet} acts for ${r.acts_for.join(" and ")} and also gives what ${r.acts_for.length > 1 ? "they give" : "that planet gives"}.`);
+  else if (r.star.evidence.some(e => e.level === "N")) out.push(`${w.planet} is in the star of a node, so it also gives that node's results.`);
+  out.push(`Its sub lord ${r.sub_lord} signifies strongly ${list(r.sub.strong)}` + (r.sub.weak.length ? `; weakly ${list(r.sub.weak)}` : "") + ".");
+  out.push(`Houses for the event (${list(give)}): ${list(w.give_star)} by itself, ${list(w.give_sub)} through its sub lord. `
+    + `Houses against (${list(deny)}): ${list(w.deny_star)} by itself, ${list(w.deny_sub)} through its sub lord.`);
+  return out;
+}
+function judgeCusp(c, cusp, give, deny) {
+  const s = c.cusps[cusp - 1].sub_lord, w = weigh(c, s, give, deny);
+  return Object.assign(w, { cusp, csl: s, verdict: GRADE[w.grade], reasons: explain(w, give, deny) });
+}
+
+// ---- day lord and ruling planets ----
+const DAY = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"];
+// The day runs from sunrise to sunrise: before sunrise the lord is still the previous day's.
+function dayLord(c) {
+  const noon = Date.UTC(c.when.year, c.when.month - 1, c.when.day, 12) - c.tz * 3600000;
+  let wd = new Date(Date.UTC(c.when.year, c.when.month - 1, c.when.day)).getUTCDay();
+  const at = Date.UTC(c.when.year, c.when.month - 1, c.when.day, c.when.hour, c.when.minute, c.when.second || 0) - c.tz * 3600000;
+  try {
+    const up = Astronomy.SearchRiseSet("Sun", new Astronomy.Observer(c.lat, c.lon, 0), 1, new Date(noon - 12 * 3600000), 1);
+    if (up && at < up.date.getTime()) wd = (wd + 6) % 7;
+  } catch (e) { /* no sunrise here: keep the calendar day */ }
+  return DAY[wd];
+}
+// In order of strength. `reserve` planets are used only when the main ones run short.
+function rulingPlanets(c) {
+  const asc = KP.resolve(c.asc), moon = c.planets.Moon, out = [];
+  const add = (planet, role, reserve) => {
+    const old = out.find(r => r.planet === planet);
+    if (old) { old.times++; old.role += "; " + role; if (!reserve) old.reserve = false; return; }
+    out.push({ planet, role, reserve: !!reserve, times: 1 });
+  };
+  add(asc.star_lord, "Ascendant star lord (strongest)"); add(asc.sign_lord, "Ascendant sign lord");
+  add(moon.star_lord, "Moon star lord"); add(moon.sign_lord, "Moon sign lord"); add(dayLord(c), "Day lord");
+  const main = out.map(r => r.planet);
+  NODES.forEach(n => { if (!main.includes(n) && main.includes(c.planets[n].sign_lord)) {
+    const at = out.findIndex(r => r.planet === c.planets[n].sign_lord);
+    out.splice(at, 0, { planet: n, role: `in the sign of ${c.planets[n].sign_lord}, a ruling planet, and acts for it`, reserve: false, times: 1 }); } });
+  add(asc.sub_lord, "Ascendant sub lord (reserve)", true); add(moon.sub_lord, "Moon sub lord (reserve)", true);
+  P.forEach(p => { if (out.some(r => r.planet === p)) return;
+    const near = main.find(m => gap(c.planets[m].longitude, c.planets[p].longitude) <= CONJ);
+    if (near) add(p, `joined with ${near} (reserve)`, true); });
+  out.forEach(r => {
+    const me = c.planets[r.planet], sl = me.star_lord;
+    r.waits = !isNode(r.planet) && me.retrograde;          // gives its result only when it turns direct
+    r.rejected = !isNode(sl) && sl !== r.planet && c.planets[sl].retrograde;
+  });
+  return out;
+}
+const usable = rps => rps.filter(r => !r.rejected);
+
+// ---- horary ----
+// The Gulbarga test answers yes/no questions only: the number's sub lord is the Ascendant's or the Moon's star lord of
+// the moment, and the number's sign, star and sub lords are all ruling planets.
+function gulbarga(numberLords, rpChart) {
+  const rps = rulingPlanets(rpChart).filter(r => !r.reserve).map(r => r.planet);
+  const first = [KP.resolve(rpChart.asc).star_lord, rpChart.planets.Moon.star_lord];
+  const one = first.includes(numberLords.sub_lord);
+  const two = ["sign_lord", "star_lord", "sub_lord"].every(k => rps.includes(numberLords[k]));
+  return { one, two, answer: one && two ? "Yes" : one || two ? "Most likely yes" : "No",
+    reasons: [`The number's sub lord ${numberLords.sub_lord} ${one ? "is" : "is not"} the star lord of the moment's Ascendant or Moon (${first.join(", ")}).`,
+      `The number's sign, star and sub lords (${numberLords.sign_lord}, ${numberLords.star_lord}, ${numberLords.sub_lord}) ${two ? "are all" : "are not all"} ruling planets (${rps.join(", ")}).`] };
+}
+function horary(c, cusp, give, deny) {
+  const j = judgeCusp(c, cusp, give, deny), csl = c.planets[j.csl], steps = [];
+  const wide = [...new Set([...give, cusp])];
+  const moon = readPlanet(c, "Moon");
+  const genuine = [...moon.star.all, ...moon.sub.all].some(h => wide.includes(h));
+  steps.push({ ok: genuine, text: `The Moon ${genuine ? "reflects" : "does not reflect"} the question (Moon: ${list(moon.star.all)}; through its sub lord: ${list(moon.sub.all)}).` });
+  const waits = !isNode(j.csl) && csl.retrograde;
+  const sl = csl.star_lord, blocked = !isNode(sl) && sl !== j.csl && c.planets[sl].retrograde;
+  steps.push({ ok: !waits && !blocked, text: blocked ? `The cusp's sub lord ${j.csl} is in the star of retrograde ${sl}: the matter does not come through.`
+    : waits ? `The cusp's sub lord ${j.csl} is retrograde: nothing before it turns direct.` : `The cusp's sub lord ${j.csl} is not retrograde, nor in the star of a retrograde planet.` });
+  steps.push({ ok: j.grade >= 2, text: `Cusp ${cusp}, sub lord ${j.csl}: ${j.verdict.toLowerCase()}.` });
+  const w11 = judgeCusp(c, 11, [...new Set([...give, 11])], deny), w1 = judgeCusp(c, 1, [...new Set([...give, 11])], deny);
+  steps.push({ ok: w11.grade >= 2, text: `11th cusp (fulfilment of the wish), sub lord ${w11.csl}: ${w11.grade >= 2 ? "supports it" : "does not support it"}.` });
+  steps.push({ ok: w1.grade >= 2, text: `1st cusp (the person asking), sub lord ${w1.csl}: ${w1.grade >= 2 ? "supports it" : "does not support it"}.` });
+  let outcome;
+  if (j.grade === 0 || blocked) outcome = "No";
+  else if (j.grade === 1 || (w11.grade < 2 && w1.grade < 2)) outcome = "Unlikely";
+  else if (waits) outcome = "Yes, but only after a wait";
+  else if (j.grade === 3 && w11.grade >= 2) outcome = "Yes";
+  else outcome = "Yes, with delay or obstacles";
+  return { judged: j, genuine, waits, blocked, eleventh: w11, first: w1, steps, outcome };
+}
+
+// ---- when: the periods in which the running lords can give the event ----
+// A lord can take part if it gives one of the houses, by itself or through its sub lord, and its sub lord does not
+// plainly deny it. Together the lords must cover the houses named in `need`.
+function lordFit(c, p, give, deny) {
+  const w = weigh(c, p, give, deny), gives = nums([...w.give_star, ...w.give_sub]);
+  return { planet: p, gives, ok: gives.length > 0 && w.grade >= 2, score: w.g1 + w.g2 - w.d1 - w.d2, grade: w.grade };
+}
+function periods(c, opts) {
+  // opts: {give, deny, need, from, to, rps: [planet names in order of strength], max}
+  const birth = new Date(Date.UTC(c.when.year, c.when.month - 1, c.when.day, c.when.hour, c.when.minute, c.when.second || 0));
+  const tl = KP.mahadashaTimeline(birth, c.planets.Moon.longitude, 3, 120);
+  const fit = {}; P.forEach(p => { fit[p] = lordFit(c, p, opts.give, opts.deny); });
+  const need = opts.need || [], rps = opts.rps || [], out = []; let total = 0;
+  for (const d of tl) for (const b of d.children) for (const a of b.children) {
+    if (a.end <= opts.from || a.start >= opts.to) continue;
+    total++;
+    const f = [d, b, a].map(n => fit[n.lord]);
+    const covered = nums(f.flatMap(x => x.gives));
+    // the period lord only has to allow the event; the two lords under it have to give it
+    const ok = f[0].grade >= 1 && f[1].ok && f[2].ok && need.every(h => covered.includes(h));
+    if (!ok) continue;
+    const ruling = f.filter(x => rps.includes(x.planet)).length;
+    out.push({ lords: [d.lord, b.lord, a.lord], start: new Date(Math.max(a.start, opts.from)), end: new Date(Math.min(a.end, opts.to)),
+      covered, ruling, score: f.reduce((s, x) => s + Math.max(-4, Math.min(8, x.score)), 0) + ruling * 4 });
+  }
+  const ranked = out.slice().sort((x, y) => y.score - x.score || x.start - y.start);
+  return { total, possible: out.length, ranked: opts.max ? ranked.slice(0, opts.max) : ranked, fit };
+}
+
+// ---- fitting a Lagna or Moon to the ruling planets ----
+// The class fills sign, star, sub and sub-sub from the ruling planets, the strongest first, each used once. A level scores
+// by how strong a ruling planet holds it; the second use of the same planet counts half; reserves count half.
+const LEVEL = { sign_lord: 3, star_lord: 4, sub_lord: 3, sub_sub_lord: 1 };
+function fitChain(rps, chain, keys) {
+  const main = rps.filter(r => !r.reserve && !r.rejected), used = []; let score = 0, matched = 0, full = 0;
+  (keys || Object.keys(LEVEL)).forEach(k => {
+    full += LEVEL[k];
+    const r = rps.find(x => x.planet === chain[k] && !x.rejected); if (!r) return;
+    matched++;
+    const at = main.indexOf(r), power = at < 0 ? 0.5 : 1 - 0.5 * at / Math.max(1, main.length);
+    score += LEVEL[k] * power * (used.includes(r.planet) ? 0.5 : 1); used.push(r.planet);
+  });
+  return { score: +(score / full).toFixed(4), matched };
+}
+// Is rectification needed? Not if the Lagna's lords show up among the ruling planets of the judgement.
+function birthTimeCheck(c, rps) {
+  const now = rps.filter(r => !r.reserve).map(r => r.planet), asc = c.cusps[0], ninth = c.cusps[8], moon = c.planets.Moon;
+  const lagna = [asc.sign_lord, asc.star_lord, asc.sub_lord], born = rulingPlanets(c).filter(r => !r.reserve).map(r => r.planet);
+  const acts = p => isNode(p) ? [p, ...agentsOf(c, p)] : [p];
+  const meet = (a, b) => [...new Set(a.flatMap(acts))].filter(p => b.flatMap(acts).includes(p));
+  const lagnaHit = [...new Set(lagna)].filter(p => now.includes(p)), bornHit = born.filter(p => now.includes(p));
+  // the 9th cusp stands for the father: its star and sub lords should tie with the Lagna's
+  const father = [ninth.star_lord, ninth.sub_lord], self = [asc.star_lord, asc.sub_lord];
+  const genetic = [...new Set([...meet(self, father), ...father.filter(f => self.includes(c.planets[f].star_lord) || self.includes(c.planets[f].sub_lord)),
+    ...self.filter(f => father.includes(c.planets[f].star_lord) || father.includes(c.planets[f].sub_lord))])];
+  const moonTie = meet([moon.sign_lord, moon.star_lord, moon.sub_lord], lagna);
+  return { lagnaHit, bornHit, genetic, moonTie, needed: lagnaHit.length < 2 };   // two of the Lagna's three lords; the longer birth list matches too easily to decide
+}
+
+return { readPlanet, fitChain, birthTimeCheck, starLevel, agentsOf, weigh, judgeCusp, explain, GRADE, dayLord, rulingPlanets, usable, gulbarga, horary, lordFit, periods, list, nums, CONJ };
+});
+</script>
 <script>/* KP prediction modules (browser/Node) - mirrors kp_engine/predictions.py.
  * Requires KP engine (global KP or ./kp_web.js) and HOUSE_GROUPINGS (global
  * KP_GROUPINGS or ./house_groupings.json). */
 (function (root, factory) {
   const KP = (typeof require === "function") ? require("./kp_web.js") : root.KP;
   let G = (typeof require === "function") ? require("../kp_engine/data/house_groupings.json") : root.KP_GROUPINGS;
-  const mod = factory(KP, G);
+  const mod = factory(KP, G, root && root.KCLASS);
   if (typeof module === "object" && module.exports) module.exports = mod;
   else root.KPredict = mod;
-})(typeof self !== "undefined" ? self : this, function (KP, GROUPINGS) {
+})(typeof self !== "undefined" ? self : this, function (KP, GROUPINGS, KCLASS) {
 "use strict";
 const csl=(c,h)=>c.cusps[h-1].sub_lord;
 const sig=(c,p)=>KP.sigHouses(c,p);
 const has=(set,arr)=>arr.some(h=>set.has(h));
 const inter=(set,arr)=>arr.filter(h=>set.has(h));
 const DUAL=KP.DUAL, BARREN=KP.BARREN, MOVABLE=KP.MOVABLE, FIXED=KP.FIXED;
+const R=KCLASS;   // the class rules that weigh significations
+const both=j=>[...new Set([...j.read.star.all,...j.read.sub.all])].sort((a,b)=>a-b);
+const gives=(j,h)=>j.read.star.all.includes(h)||j.read.sub.all.includes(h);
+const firmly=(j,h)=>j.read.star.strong.includes(h)||j.read.sub.strong.includes(h);
+const dual=(c,p)=>p==="Mercury"||DUAL.has(c.planets[p].sign)||DUAL.has(c.planets[c.planets[p].star_lord].sign);
+const MARRY=[2,5,7,8,11], UNMARRY=[1,4,6,10,12], BIRTH=[2,5,11], NOBIRTH=[1,4,10];
+
 
 function marriage(c){
-  const s=csl(c,7); const S=sig(c,s);
-  const giving=[2,5,7,8,11], denying=[1,4,6,10,12];
-  const g=inter(S,giving), d=inter(S,denying);
-  const promised=has(S,[2,5,7,8,11]); const reasons=[];
-  reasons.push(promised?`7th CSL ${s} signifies ${g.join(",")} -> marriage promised.`
-                       :`7th CSL ${s} does not signify 2/5/7/8/11.`);
-  if(d.length) reasons.push(`Also links negating ${d.join(",")} -> delay/friction (6 = primary denier).`);
-  const csl5=csl(c,5); const love=KP.planetSignifies(c,csl5,[2,5,7,11]);
-  if(love) reasons.push(`5th CSL ${csl5} links 2/5/7/11 -> love-marriage leaning.`);
-  const sp=c.planets[s]; const multi=(s==="Mercury"||DUAL.has(sp.sign)||DUAL.has(c.planets[sp.star_lord].sign));
-  if(multi) reasons.push("7th sublord Mercury / dual-sign tie -> possible >1 marriage.");
-  if(s==="Saturn"||KP.planetSignifies(c,"Saturn",[7])) reasons.push("Saturn -> 7th -> tends to delay.");
-  const verdict = promised&&!d.length ? "Marriage promised and smooth."
-                : promised&&d.length ? "Marriage promised but with delay/obstacles."
-                : "Marriage weakly supported/denied - examine closely.";
-  return {topic:"Marriage",csl:s,csl_signifies:[...S].sort((a,b)=>a-b),promised,verdict,
+  const j=R.judgeCusp(c,7,MARRY,UNMARRY), s=j.csl, S=sig(c,s), reasons=j.reasons.slice();
+  if(j.grade>0&&firmly(j,6)) reasons.push("House 6, the chief denier of marriage, is strong: expect delay, or trouble after marriage.");
+  if(j.grade>0&&gives(j,12)) reasons.push("House 12 puts hurdles in the way; by itself it does not deny marriage.");
+  const j5=R.judgeCusp(c,5,[5,7,11],[4]);
+  const love=(gives(j5,7)||gives(j,5)&&gives(j,7)) && j5.grade>0;
+  const failed=j5.read.star.strong.includes(4)&&j5.read.star.all.includes(5);
+  if(love) reasons.push(`The 5th or 7th sub lord ties 5 with 7: a love marriage is possible.`);
+  if(failed) reasons.push(`The 5th sub lord ${j5.csl} ties 4 with 5: a love affair may not end in marriage.`);
+  const multi=dual(c,s), sp7=c.planets[s];
+  if(multi) reasons.push(`The 7th sub lord ${s}${s==="Mercury"?", a dual planet,":` (or its star lord ${sp7.star_lord}) in a dual sign`}: more than one marriage or relationship is possible.`);
+  const j2=R.judgeCusp(c,2,[2,7,8,11],[1,6,10,12]);
+  if(multi) reasons.push(`Second marriage, 2nd sub lord ${j2.csl}: ${gives(j2,7)&&j2.grade>=2?"supported":gives(j2,7)?"weakly supported":"not supported as a legal marriage (no link to 7)"}.`);
+  if(c.planets.Moon.sub_lord==="Saturn"||c.planets.Saturn.sub_lord==="Moon") reasons.push("The Moon and Saturn are tied by sub: the class counts this as unhelpful for marriage.");
+  if(s==="Saturn"||R.readPlanet(c,"Saturn").star.strong.includes(7)) reasons.push("Saturn bears on the 7th: marriage tends to come late.");
+  return {topic:"Marriage",csl:s,csl_signifies:[...S].sort((a,b)=>a-b),promised:j.grade>=2,grade:j.grade,verdict:j.verdict,
           love_marriage:love,multiple:multi,reasons,
           significators:KP.houseSignificators(c,7).map(([p,l])=>`${p}(${l})`)};
 }
 const CHILD={1:5,2:7,3:9,4:11};
 function progeny(c,n,husband){ n=n||1; const h=(husband&&n===1)?11:(CHILD[n]||5);
-  const s=csl(c,h); const S=sig(c,s); const giving=[2,5,11], neg=[1,4,10];
-  const promised=has(S,[11,2,5]); const reasons=[];
-  reasons.push(promised?`${h}th CSL ${s} connects ${inter(S,giving).join(",")} (11 and/or 2,5) -> child promised.`
-                       :`${h}th CSL ${s} lacks 2/5/11.`);
-  if(inter(S,neg).length) reasons.push(`Links negating ${inter(S,neg).join(",")} -> delay/difficulty.`);
-  if(BARREN.has(c.planets[s].sign)) reasons.push(`CSL in barren sign ${c.planets[s].sign} -> complication/denial risk.`);
-  if(s==="Ketu"||KP.planetSignifies(c,"Ketu",[h])) reasons.push("Ketu (abortive) -> miscarriage risk.");
-  if(has(S,[8,12])||KP.planetSignifies(c,"Mars",[h])) reasons.push("8/12 or Mars -> surgery/C-section possible.");
-  const verdict= promised&&!inter(S,neg).length?"Progeny promised.":promised?"Progeny promised with delay/complications.":"Weakly indicated - don't dismiss unless 5th signifies only 4th.";
-  return {topic:`Progeny (child #${n})`,csl:s,csl_signifies:[...S].sort((a,b)=>a-b),promised,verdict,reasons};
+  const j=R.judgeCusp(c,h,BIRTH,NOBIRTH), s=j.csl, S=sig(c,s), reasons=j.reasons.slice();
+  if(n===1&&!husband) reasons.unshift("Read from the 5th cusp, which is for the wife's chart. In the husband's chart the class reads the 11th.");
+  if(husband) reasons.unshift("Husband's chart: read from the 11th cusp, the 5th from the 7th.");
+  const barren=[["the sub lord",c.planets[s].sign],["the cusp",c.cusps[h-1].sign]].filter(x=>BARREN.has(x[1]));
+  if(barren.length) reasons.push(cap(barren.map(x=>`${x[0]} is in ${x[1]}`).join(" and "))+", counted as barren: delay or difficulty is possible.");
+  if(s==="Ketu"||c.planets[s].star_lord==="Ketu"||c.planets[s].sub_lord==="Ketu") reasons.push("Ketu is closely tied to this cusp: the class asks for extra medical care in pregnancy.");
+  if(firmly(j,8)||firmly(j,12)||["Mars","Rahu"].includes(s)) reasons.push("Houses 8 or 12, Mars or Rahu take part: a complicated or surgical delivery is possible.");
+  reasons.push("Only a doctor can say whether someone can have children.");
+  return {topic:`Progeny (child #${n}${husband?", husband's chart":""})`,csl:s,csl_signifies:[...S].sort((a,b)=>a-b),promised:j.grade>=2,grade:j.grade,verdict:j.verdict,reasons};
 }
 const PROF={1:"confidence; govt/administration/self-practice",2:"finance inst., family business, jewellery, hospitality",3:"self-employment, PR, IT, media, telecom, marketing",4:"education/real-estate/vehicles, teaching, vaastu",5:"finance advisor, broker, CA, consultancy, astrologer",6:"law, credit/finance, health services, banking",7:"hotels, tourism, partnership, foreign ventures, retail",8:"insurance, occult/astrology, engineering, surgery",9:"foreign travel, higher-ed, religion/law, judge",10:"govt service, politics, administration, industry",11:"financial inst., cooperatives, NGOs/social service",12:"foreign ventures, diplomat, prisons, export-import"};
-function profession(c){ const s=csl(c,10); const S=sig(c,s); const reasons=[];
-  const job=S.has(6),biz=S.has(7),self=has(S,[3,5]);
-  if(job)reasons.push("10th CSL links 6 -> service/job."); if(biz)reasons.push("10th CSL links 7 -> business.");
-  if(self)reasons.push("10th CSL links 3/5 -> self-employment/profession.");
-  reasons.push(`Job significators (2,6,10): ${inter(S,[2,6,10]).join(",")||"none"}; business/self (2,7,10,3,5): ${inter(S,[2,7,10,3,5]).join(",")||"none"}.`);
-  if(has(S,[1,5,9])&&!has(S,[2,6,7,10])) reasons.push("Negating 1/5/9 without 2/6/7/10 -> unstable career risk.");
-  const hints=[...S].sort((a,b)=>a-b).filter(h=>PROF[h]).map(h=>`H${h}: ${PROF[h]}`);
-  const mode= biz&&!job?"Business":job&&!biz?"Service/Job":self?"Mixed / self-employment":"Undetermined";
-  return {topic:"Profession",csl:s,csl_signifies:[...S].sort((a,b)=>a-b),mode,career_field_hints:hints,reasons,
+function profession(c){ const WORK=[2,6,7,10,11];
+  const j=R.judgeCusp(c,10,WORK,[1,5,9]), s=j.csl, S=sig(c,s), reasons=j.reasons.slice();
+  const job=gives(j,6),biz=gives(j,7),self=gives(j,3)||gives(j,5);
+  if(j.grade===0) reasons.push("The 10th sub lord touches none of 2, 6, 7, 10, 11: the class reads this as no settled work.");
+  if(job)reasons.push("It reaches 6: service or a job."); if(biz)reasons.push("It reaches 7: business or dealing with the public.");
+  if(job&&biz)reasons.push("Both 6 and 7 are reached, so a job and a business can run side by side.");
+  if(self)reasons.push("It reaches 3 or 5: self-employment or a creative or advisory line.");
+  if(firmly(j,5)||firmly(j,9)) reasons.push("House 5 or 9 is strong too: changes of job are likely.");
+  const hints=both(j).filter(h=>firmly(j,h)&&PROF[h]).map(h=>`H${h}: ${PROF[h]}`);
+  reasons.push("Fields its strong houses point to: "+(hints.join("; ")||"none stands out")+".");
+  const mode= j.grade===0?"No settled work shown":biz&&job?"Job and business both possible":biz?"Business":job?"Service/Job":self?"Self-employment":"Work promised, type not clear";
+  return {topic:"Profession",csl:s,csl_signifies:[...S].sort((a,b)=>a-b),mode,grade:j.grade,career_field_hints:hints,reasons,
           significators:KP.houseSignificators(c,10).map(([p,l])=>`${p}(${l})`)};
 }
 const SBODY={Aries:"head, face, brain",Taurus:"neck, throat, right eye",Gemini:"shoulders, lungs, arms",Cancer:"chest, heart, stomach",Leo:"heart, spine, back",Virgo:"abdomen, bowels, liver",Libra:"lumbar, kidneys, skin",Scorpio:"reproductive organs, bladder",Sagittarius:"hips, thighs, arteries",Capricorn:"knees, joints, skin",Aquarius:"ankles, feet, circulation",Pisces:"feet, lymph, left eye"};
 const PDIS={Saturn:"chronic/long-standing",Rahu:"undiagnosed/mysterious",Mars:"acute/surgical/accidental",Ketu:"sudden/undiagnosed",Sun:"vitality/bones/heart",Moon:"fluids/mind/chest",Mercury:"nerves/skin/speech",Jupiter:"liver/fat/circulation",Venus:"reproductive/throat/kidney"};
-function health(c){ const s6=csl(c,6),s1=csl(c,1); const p6=c.planets[s6]; const star6=c.planets[p6.star_lord];
-  const S=sig(c,s6); const reasons=[];
-  reasons.push(`6th CSL ${s6} in ${p6.sign} (${SBODY[p6.sign]}), star-lord ${p6.star_lord} in ${star6.sign} (${SBODY[star6.sign]}).`);
-  if(PDIS[s6]) reasons.push(`6th CSL ${s6} -> ${PDIS[s6]} tendency.`);
-  const liable=KP.planetSignifies(c,s6,[1])||KP.planetSignifies(c,s1,[6]);
-  if(liable) reasons.push("6th CSL connects Lagna (or 1st CSL connects 6th) -> liable to fall ill.");
-  if(has(S,[8,12])) reasons.push(`Also links ${inter(S,[8,12]).join(",")} -> chronic/serious or hospitalisation.`);
-  const sm=p6.sign; const dur=MOVABLE.has(sm)?"short (movable)":FIXED.has(sm)?"long (fixed)":"moderate (dual)";
-  reasons.push(`Significators in ${sm} -> ${dur} duration.`);
-  return {topic:"Health & Disease",csl_6:s6,csl_1:s1,affected:SBODY[p6.sign],disease_nature:PDIS[s6]||"",liable,reasons};
+const HBODY={1:"head, brain",2:"face, right eye, teeth, ears",3:"neck, throat, hands",4:"heart, lungs, chest",5:"upper abdomen, liver, heart",6:"lower abdomen, kidneys",7:"kidneys, bladder, reproductive organs",8:"reproductive organs, blood",9:"thighs, limbs",10:"knees, bones",11:"legs, left ear",12:"feet, left eye"};
+function health(c){ const guard=[1,3,5,11].filter(h=>h!==badhak(c.cusps[0].sign));
+  const j=R.judgeCusp(c,6,guard,[6,8,12]), s6=j.csl, s1=csl(c,1), p6=c.planets[s6], star6=c.planets[p6.star_lord], r1=R.readPlanet(c,s1);
+  const reasons=[R.explain(j,guard,[6,8,12])[0], `Its sub lord ${p6.sub_lord} signifies strongly ${R.list(j.read.sub.strong)}.`];
+  const liable=gives(j,1)||r1.star.all.includes(6)||r1.sub.all.includes(6);
+  reasons.push(liable?"The 6th and 1st cusps are linked, so illness is possible in life. The link with the 1st also helps recovery."
+                     :"The 6th and 1st cusps are not linked: no marked tendency to illness.");
+  const serious=firmly(j,8), ward=firmly(j,12), safe=guard.filter(h=>firmly(j,h));
+  if(liable&&serious) reasons.push("House 8 is strong: an illness should be taken seriously.");
+  if(liable&&ward) reasons.push("House 12 is strong: a hospital stay is possible.");
+  reasons.push(safe.length?`Protecting houses ${safe.join(", ")} are strong.`:"No protecting house is strong.");
+  reasons.push(`Parts of the body to look after: ${SBODY[p6.sign]} (6th sub lord in ${p6.sign}); ${HBODY[star6.house]} (its star lord in house ${star6.house}); ${SBODY[c.cusps[5].sign]} (6th cusp in ${c.cusps[5].sign}).`);
+  if(PDIS[s6]) reasons.push(`${s6} as 6th sub lord: ${PDIS[s6]}.`);
+  const sm=p6.sign; reasons.push(`${sm}: ${MOVABLE.has(sm)?"short (movable)":FIXED.has(sm)?"long (fixed)":"moderate (dual)"} duration.`);
+  reasons.push("This is a traditional reading, not a medical opinion. See a doctor for any symptom.");
+  const verdict=!liable?"No marked tendency":serious&&!safe.length?"Needs care":safe.length?"Illness possible, recovery supported":"Illness possible";
+  return {topic:"Health & Disease",csl_6:s6,csl_1:s1,affected:SBODY[p6.sign],disease_nature:PDIS[s6]||"",liable,verdict,reasons};
 }
 function badhak(sign){ return MOVABLE.has(sign)?11:FIXED.has(sign)?9:7; }
 function longevity(c){ const asc=c.cusps[0].sign; const s=csl(c,1); const S=sig(c,s);
-  const life=[1,3,8], marak=[2,7], bh=badhak(asc), negx=[6,12];
+  const life=[1,3,8], marak=[2,7], bh=badhak(asc), negx=[6,10,12];
   const hasLife=has(S,life), hasMarak=has(S,marak)||S.has(bh); const reasons=[];
   reasons.push(`Ascendant ${asc} (${MOVABLE.has(asc)?"movable":FIXED.has(asc)?"fixed":"dual"}); badhak = ${bh}.`);
   reasons.push(`1st CSL ${s} signifies ${[...S].sort((a,b)=>a-b).join(",")}.`);
@@ -10390,17 +10645,23 @@ function longevity(c){ const asc=c.cusps[0].sign; const s=csl(c,1); const S=sig(
   else if(hasLife&&hasMarak){span="Up to middle age";reasons.push("Connects both life-giving and marak/badhak.");}
   else if(hasMarak){span="Short longevity";reasons.push("Connects marak/badhak without life-giving houses.");}
   else span="Indeterminate - judge Saturn & TOB accuracy";
-  if(has(S,negx)) reasons.push(`Negative link to ${inter(S,negx).join(",")} (6/12 not good).`);
+  if(has(S,negx)) reasons.push(`Negative link to ${inter(S,negx).join(",")} (6, 10 and 12 are not good for longevity).`);
+  if(R&&c.planets){ const bad=[...marak,bh], hold=[1,3,8].filter(h=>h!==bh);
+    let held=0;
+    for(const h of [1,3,8]){ const j=R.judgeCusp(c,h,hold,bad);
+      reasons.push(`${h}${h===1?"st":h===3?"rd":"th"} sub lord ${j.csl}: life-giving ${R.list([...j.give_star,...j.give_sub])}; maraka or badhaka ${R.list([...j.deny_star,...j.deny_sub])} - ${j.grade>=2?"protected":"not protected"}.`); if(j.grade>=2) held++; }
+    if(span==="Short longevity") span=held>=2?"Up to middle age or beyond":"Not well protected - check the birth time first"; }
   reasons.push("CAUTION: predict longevity only with accurate TOB; answer tactfully.");
   return {topic:"Longevity",csl:s,assessment:span,badhak:bh,reasons};
 }
-function property(c,action,loan){ action=action||"purchase";
-  const h=action==="purchase"?4:10; const need=action==="purchase"?[4,11,12].concat(loan?[6]:[]):[3,5,10];
-  const s=csl(c,h); const S=sig(c,s); const ok=has(S,need); const reasons=[];
-  reasons.push(`${h}th CSL ${s} signifies ${[...S].sort((a,b)=>a-b).join(",")}; required for ${action}: ${need.join(",")}.`);
-  reasons.push(ok?`CSL supports ${action} (${inter(S,need).join(",")}).`:`CSL does not yet support ${action}.`);
-  if(c.planets[s].retrograde) reasons.push("CSL retrograde -> in horary wait till direct; don't rule out forever.");
-  return {topic:`Property (${action})`,csl:s,supported:ok,reasons};
+function property(c,action,loan){ action=action||"purchase"; const buy=action==="purchase";
+  const give=buy?[4,11,12].concat(loan?[6]:[]):[3,5,10,11], deny=buy?[3,5,10]:[4,9,12];
+  // buying is read from the 4th cusp; selling from the 10th or the 4th, whichever allows it
+  const js=(buy?[4]:[10,4]).map(h=>R.judgeCusp(c,h,give,deny)).sort((a,b)=>b.grade-a.grade), j=js[0];
+  const reasons=[`Judged from the ${j.cusp}th cusp.`].concat(j.reasons);
+  if(buy){ const k={Mars:"house or building",Saturn:"land or an old house",Venus:"vehicle or luxury items"}; const seen=[j.csl,j.read.sub_lord].filter((p,i,a)=>k[p]&&a.indexOf(p)===i);
+    if(seen.length) reasons.push(seen.map(p=>`${p}: ${k[p]}`).join("; ")+"."); }
+  return {topic:`Property (${action})`,csl:j.csl,supported:j.grade>=2,grade:j.grade,verdict:j.verdict,reasons};
 }
 const EDU={Mars:"medical/science, police/armed forces (+10th)",Jupiter:"academics, teaching, law, finance",Mercury:"engineering, commerce/CA, communication",Venus:"fine arts, acting, commerce",Saturn:"engineering, banking, labour",Sun:"govt, administration, politics",Moon:"medical/science, public dealing",Rahu:"diplomacy, consultancy, politics",Ketu:"occult, astrology (with Jup/Mer/Ven)"};
 function education(c){ const reasons=[]; const streams=new Set();
@@ -10498,8 +10759,10 @@ function analyseEvent(c,name){
   const pos=new Set([...g.supporting,pc]);
   const neg=new Set(g.unfavorable.filter(h=>!pos.has(h)));
   const ph=[...S].filter(h=>pos.has(h)), nh=[...S].filter(h=>neg.has(h));
-  const score=ph.length-nh.length;
-  let supported=score>0&&ph.length>0;
+  const w=R?R.weigh(c,s,[...pos],[...neg]):null;
+  const score=w?(w.grade>=2?1:w.grade===1?0:-1):ph.length-nh.length;
+  let supported=score>0&&(!!w||ph.length>0);
+  if(w){ ph.splice(0,99,...[...new Set([...w.give_star,...w.give_sub])]); nh.splice(0,99,...[...new Set([...w.deny_star,...w.deny_sub])]); }
   let adverse=isAdverse(g.event);
   const sev=severityCheck(c,g,pc,s,S,supported);
   let verdict,meaning,event_type=null,severity=null,karaka_indicated=false,karaka_reason=null;
@@ -10521,22 +10784,26 @@ function analyseEvent(c,name){
           csl_signifies:[...S].sort((a,b)=>a-b),
           supporting:g.supporting,favourable:g.favorable,unfavourable:g.unfavorable,
           positive_hits:ph.sort((a,b)=>a-b),negative_hits:nh.sort((a,b)=>a-b),
+          reasons:w?R.explain(w,[...pos],[...neg]):[],
           severity,event_type,karaka_indicated,karaka_reason,verdict,
           significators:KP.houseSignificators(c,pc).map(([p,l])=>`${p}(${l})`)};
 }
-function horary(c,pc,eventHouses){ const s=csl(c,pc); const p=c.planets[s]; const S=sig(c,s); const reasons=[];
-  const promised=has(S,eventHouses);
-  reasons.push(`${pc}th CSL ${s} signifies ${[...S].sort((a,b)=>a-b).join(",")}; event houses ${eventHouses.join(",")} -> ${promised?"promised":"not clearly promised"}.`);
-  if(p.retrograde) reasons.push(`CSL ${s} RETROGRADE -> event delayed till direct.`);
-  if(c.planets[p.star_lord].retrograde && p.star_lord!=="Rahu" && p.star_lord!=="Ketu")
-    reasons.push(`CSL in star of retrograde ${p.star_lord} -> may NOT materialise at all.`);
-  const ms=sig(c,"Moon"); const genuine=has(ms,eventHouses)||ms.has(pc);
-  reasons.push(`Moon signifies ${[...ms].sort((a,b)=>a-b).join(",")} -> query ${genuine?"appears genuine":"may not be genuine"}.`);
-  const s11=csl(c,11); const S11=sig(c,s11); const pos11=has(S11,eventHouses.concat([11]));
-  reasons.push(`11th CSL ${s11} signifies ${[...S11].sort((a,b)=>a-b).join(",")} -> ${pos11?"positive":"weak"} fulfilment.`);
-  const outcome= promised&&pos11&&!p.retrograde?"Positive":promised?"Delayed/Doubtful":"Negative";
-  return {topic:"Horary judgement",primary_cusp:pc,csl:s,promised,query_genuine:genuine,eleventh_positive:pos11,outcome,reasons};
+// Houses that stand against each matter: the 12th from a house undoes it, unless the matter itself needs that house.
+function against(houses){ return [...new Set(houses.map(h=>(h+10)%12+1))].filter(h=>!houses.includes(h)).sort((a,b)=>a-b); }
+function horary(c,pc,eventHouses,opts){ opts=opts||{};
+  const deny=opts.deny||against(eventHouses), h=R.horary(c,pc,eventHouses,deny), j=h.judged;
+  const reasons=h.steps.map(x=>(x.ok?"\u2713 ":"\u2717 ")+x.text).concat(j.reasons);
+  let outcome=h.outcome;
+  if(opts.noRetro&&h.waits&&outcome!=="No"){ outcome="No"; reasons.push("For a child, the cusp's sub lord must not be retrograde: the class reads this as denied."); }
+  let yesno=null; if(c.moment){ yesno=R.gulbarga(c.cusps[0],c.moment); }
+  return {topic:"Horary judgement",primary_cusp:pc,csl:j.csl,promised:j.grade>=2,query_genuine:h.genuine,eleventh_positive:h.eleventh.grade>=2,outcome,reasons,yesno,deny};
 }
+// Where the class names the denying houses itself
+const HORARY_RULES={"Marriage":{deny:[1,4,6,10,12],give:[2,5,7,8,11]},"Love marriage":{deny:[4,6,10,12]},
+  "Child birth":{deny:[1,4,10],noRetro:true},"Pregnancy":{deny:[1,4,10],noRetro:true},"Second child":{deny:[1,4,10]},"Third child":{deny:[1,4,10]},
+  "New job / employment":{deny:[1,5,9]},"Change of job":{deny:[4,8,12],give:[1,5,9,2,6,10]},"Promotion":{deny:[1,5,9,8,12]},"Business start":{deny:[1,5,9,12]},
+  "Property purchase":{deny:[3,5,10]},"Vehicle purchase":{deny:[3,5,10]},"Property sale":{deny:[4,9,12],give:[3,5,10,11]},
+  "Loan / finance":{deny:[5,8,12]}};
 
 const HORARY_EVENTS = {
   "Longevity (self)": [1, [1, 3, 8], false],
@@ -10588,13 +10855,14 @@ function horaryForEvent(c, label) {
   const spec = HORARY_EVENTS[label];
   if (!spec) return { error: "Unknown question", available: horaryEventsList() };
   const cusp = spec[0], houses = spec[1], adverse = spec[2];
-  const res = horary(c, cusp, houses);
-  res.question = label; res.primary_cusp = cusp; res.event_houses = houses;
-  res.adverse = adverse;
-  const pos = { "Positive": adverse ? "Yes - the event is indicated" : "Yes - favourable / will happen",
-    "Delayed/Doubtful": adverse ? "Possible but not clearly indicated" : "Delayed or doubtful",
-    "Negative": adverse ? "No - not indicated" : "No - not promised" };
-  res.answer = pos[res.outcome];
+  const rule = HORARY_RULES[label] || {};
+  const give = rule.give || houses, tries = label === "New job / employment" || label === "Property sale"
+    ? [cusp, label === "Property sale" ? 4 : 10] : [cusp];   // either of these cusps may carry the matter
+  const rank = { "Yes": 5, "Yes, with delay or obstacles": 4, "Yes, but only after a wait": 3, "Unlikely": 2, "No": 1 };
+  const res = tries.map(h => horary(c, h, give, rule)).sort((a, b) => rank[b.outcome] - rank[a.outcome])[0];
+  res.question = label; res.event_houses = give; res.adverse = adverse;
+  res.answer = adverse ? { "Yes": "Yes - the event is indicated", "No": "No - not indicated", "Unlikely": "Unlikely - not clearly indicated" }[res.outcome]
+    || "Possible - indicated, but not clearly" : res.outcome;
   return res;
 }
 
@@ -10607,10 +10875,10 @@ return {marriage,progeny,profession,health,longevity,property,education,analyseE
 (function (root, factory) {
   const KP = (typeof require === "function") ? require("./kp_web.js") : root.KP;
   const A = (typeof require === "function") ? require("./astronomy.js") : root.Astronomy;
-  const mod = factory(KP, A);
+  const mod = factory(KP, A, root && root.KCLASS);
   if (typeof module === "object" && module.exports) module.exports = mod;
   else root.KBTR = mod;
-})(typeof self !== "undefined" ? self : this, function (KP, Astronomy) {
+})(typeof self !== "undefined" ? self : this, function (KP, Astronomy, KCLASS) {
 "use strict";
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const norm = x => ((x % 360) + 360) % 360;
@@ -10673,11 +10941,13 @@ function ascendantChain(dt) {
 // ---- ruling planets for the judgement moment ----
 function rulingPlanetSet(judge) {
   const jc = KP.buildChart({ year: judge.y, month: judge.mo, day: judge.d,
-    hour: judge.h, minute: judge.mi, tz: judge.tz, lat: judge.lat, lon: judge.lon, place: "judgement" });
-  const data = KP.rulingPlanets(jc);
-  const active = new Set(data.ruling_planets.filter(r => !r.rejected).map(r => r.planet));
-  return { list: data.ruling_planets, set: active };
+    hour: judge.h, minute: judge.mi, second: judge.s || 0, tz: judge.tz, lat: judge.lat, lon: judge.lon, place: "judgement" });
+  const list = KCLASS ? KCLASS.rulingPlanets(jc) : KP.rulingPlanets(jc).ruling_planets;
+  return { list, set: new Set(list.filter(r => !r.rejected && !r.reserve).map(r => r.planet)) };
 }
+// How well a chain of lords fits the ruling planets, 0 to 1: the strongest planets first, each used once.
+const fitOf = (rp, ch) => KCLASS ? KCLASS.fitChain(rp.list, ch).score
+  : (rp.set.has(ch.sign_lord) * W.rasi + rp.set.has(ch.star_lord) * W.star + rp.set.has(ch.sub_lord) * W.sub + rp.set.has(ch.sub_sub_lord) * W.subsub) / 8.5;
 
 const SCENARIO_WINDOWS = { minutes: 15, hour: 45, hours: 150, ampm: 360, onlydate: 720 };
 const W = { rasi: 1.0, star: 2.0, sub: 3.0, subsub: 2.5 };
@@ -10696,7 +10966,7 @@ function rectify(birth, judge, windowMinutes, stepSeconds) {
     const ch = ascendantChain(dt);
     const rOk = rp.set.has(ch.sign_lord), stOk = rp.set.has(ch.star_lord),
       suOk = rp.set.has(ch.sub_lord), ssOk = rp.set.has(ch.sub_sub_lord);
-    const score = rOk * W.rasi + stOk * W.star + suOk * W.sub + ssOk * W.subsub;
+    const score = fitOf(rp, ch);
     const hh = String(dt.h).padStart(2, "0"), mm = String(dt.mi).padStart(2, "0"), ssS = String(dt.s).padStart(2, "0");
     cands.push({ time: hh + ":" + mm + ":" + ssS, offset: k * stepSeconds,
       asc_sign: ch.sign, asc_dms: ch.dms_in_sign, rasi_lord: ch.sign_lord,
@@ -10753,15 +11023,18 @@ function eventFit(chart, events) {
   const birth = new Date(Date.UTC(chart.when.year, chart.when.month - 1,
     chart.when.day, chart.when.hour, chart.when.minute, chart.when.second || 0));
   const tl = KP.mahadashaTimeline(birth, chart.planets.Moon.longitude, 3, 120);
-  let total = 0, cslTotal = 0; const detail = [];
+  let total = 0, cslTotal = 0; const detail = [], reads = {};
   for (const ev of events) {
     const chain = KP.currentDasha(tl, ev.when);
-    let n = 0;
+    let n = 0, weight = 0;
     for (const [lord] of chain) {
-      const merged = KP.sigHouses(chart, lord);
-      if (ev.houses.some(h => merged.has(h))) n++;
+      if (!KCLASS) { const merged = KP.sigHouses(chart, lord); if (ev.houses.some(h => merged.has(h))) { n++; weight++; } continue; }
+      // a lord counts fully if it gives a house of the event strongly, less through its sub lord or weakly
+      const r = reads[lord] || (reads[lord] = KCLASS.readPlanet(chart, lord)), on = a => ev.houses.some(h => a.includes(h));
+      const v = on(r.star.strong) ? 1 : on(r.sub.strong) ? 0.7 : on(r.star.weak) ? 0.4 : on(r.sub.weak) ? 0.2 : 0;
+      weight += v; if (v >= 0.7) n++;
     }
-    const levels = Math.max(1, chain.length); const frac = n / levels;
+    const levels = Math.max(1, chain.length); const frac = weight / levels;
     total += frac;
     // cuspal-promise test (optional per-event 'cusp'), graded by hit count
     let cslP = null, cslHits = null, cslFrac = null;
@@ -10798,7 +11071,7 @@ function rectifyWithEvents(birth, judge, windowMinutes, events, stepSeconds, eve
     const ch = KP.resolve(chart.asc);
     const rOk = rp.set.has(ch.sign_lord), stOk = rp.set.has(ch.star_lord),
       suOk = rp.set.has(ch.sub_lord), ssOk = rp.set.has(ch.sub_sub_lord);
-    const rpScore = rOk * W.rasi + stOk * W.star + suOk * W.sub + ssOk * W.subsub;
+    const rpScore = 8.5 * fitOf(rp, ch);
     const ef = events.length ? eventFit(chart, events) : { total: 0, cslTotal: 0, detail: [] };
     const explained = ef.detail.filter(d => d.explained).length;
     const cuspalPromise = ef.detail.filter(d => d.csl_signifies_event).length;
@@ -10821,7 +11094,7 @@ function rectifyWithEvents(birth, judge, windowMinutes, events, stepSeconds, eve
 }
 
 return { parseLat, parseLon, toDMS, ascendantChain, rulingPlanetSet, rectify,
-  moonNakshatraSpans, SCENARIO_WINDOWS, EVENT_CATALOG, rectifyWithEvents };
+  moonNakshatraSpans, SCENARIO_WINDOWS, EVENT_CATALOG, rectifyWithEvents, fitOf };
 });
 </script>
 <script>/* KP transit event-timing (browser/Node) - mirrors kp_engine/timing.py.
@@ -10914,7 +11187,8 @@ function predictEvent(opts) {
         moon_sign: mw.chain.sign, moon_star: mw.chain.star_lord,
         moon_sub: mw.chain.sub_lord,
         lagna_sign: lw.chain.sign, lagna_lord: lw.chain.sign_lord,
-        lagna_sub: lw.chain.sub_lord, lagna_subsub: lw.chain.sub_sub_lord
+        lagna_sub: lw.chain.sub_lord, lagna_subsub: lw.chain.sub_sub_lord,
+        fit: +((KBTR.fitOf(rp, mw.chain) + KBTR.fitOf(rp, lw.chain)) / 2).toFixed(3)
       };
       if (opts.natal && opts.eventHouses) {
         const mid = lw.start + (lw.end - lw.start) / 2;
@@ -10923,15 +11197,16 @@ function predictEvent(opts) {
         c.dasha_favorable = g.ok;
       }
       cands.push(c);
-      if (cands.length >= maxC) break;
     }
-    if (cands.length >= maxC) break;
   }
+  // best fit to the ruling planets first, over the whole search, then only as many as asked for
+  cands.sort((a, b) => (b.dasha_favorable === true) - (a.dasha_favorable === true) || b.fit - a.fit || (a.from < b.from ? -1 : 1));
+  cands.length = Math.min(cands.length, maxC);
   return {
     ruling_planets: rp.list, rp_set: [...rp.set].sort(),
     moon_windows: mws.map(w => ({ from: fmt(w.start, tz), to: fmt(w.end, tz),
       moon_sign: w.chain.sign, moon_star: w.chain.star_lord,
-      moon_sub: w.chain.sub_lord })),
+      moon_sub: w.chain.sub_lord, fit: KBTR.fitOf(rp, w.chain) })),
     candidates: cands
   };
 }
@@ -11590,10 +11865,10 @@ function horaryChart(number, tz, lat, lon, place, dt) {
   const K = KP; const utcMs = Date.UTC(dt.y, dt.mo - 1, dt.d, dt.h, dt.mi, dt.s || 0) - tz * 3600 * 1000;
   const time = Astronomy.MakeTime(new Date(utcMs)); const jd = 2440587.5 + utcMs / 86400000;
   const ay = K.ayanamsa(jd); const rows = K.build249();
-  const ascSid = ((rows[number - 1].to % 360) + 360) % 360;
+  const ascSid = rows[number - 1].from;   // the Lagna stands where the number's sub begins
   const ascTrop = ((ascSid + ay) % 360 + 360) % 360;
   const base = K.buildChart({ year: dt.y, month: dt.mo, day: dt.d, hour: dt.h,
-    minute: dt.mi, tz, lat, lon, place });
+    minute: dt.mi, second: dt.s || 0, tz, lat, lon, place });
   const D2R = Math.PI / 180, R2D = 180 / Math.PI;
   const latG = K.geocentricLat(lat);       // the Lagna and cusps are worked from the geocentric latitude, as buildChart does
   const eps = obliquityDeg(jd) * D2R, phi = latG * D2R;
@@ -11608,15 +11883,22 @@ function horaryChart(number, tz, lat, lon, place, dt) {
     const armc = i / 4; const e = Math.abs(((ascOf(armc) - ascTrop + 540) % 360) - 180);
     if (e < be) { be = e; best = armc; }
   }
+  for (let step = 0.125; step > 1e-8; step /= 2) {       // close in on it: a quarter-degree step leaves every cusp minutes off
+    for (const armc of [best - step, best + step]) {
+      const e = Math.abs(((ascOf(armc) - ascTrop + 540) % 360) - 180);
+      if (e < be) { be = e; best = armc; }
+    }
+  }
   const cusps = placidusFromARMC(best, obliquityDeg(jd), latG, ay); cusps[0] = ascSid;
   const cuspSigns = cusps.map(c => K.RASIS[Math.floor((((c % 360) + 360) % 360) / 30) % 12]);
+  base.moment = { asc: base.asc, planets: JSON.parse(JSON.stringify(base.planets)), when: base.when, tz, lat, lon, day_lord: base.day_lord };   // the sky's own Lagna: ruling planets come from this
   const cs = cusps.map((c, i) => {
     const ch = K.resolve(c);
     return { house: i + 1, longitude: ((c % 360) + 360) % 360, sign: ch.sign,
       sign_lord: ch.sign_lord, dms: ch.dms_in_sign, nakshatra: ch.nakshatra,
       star_lord: ch.star_lord, sub_lord: ch.sub_lord, sub_sub_lord: ch.sub_sub_lord };
   });
-  base.cusps = cs; base.asc = ascSid; base.place = place + " (Horary #" + number + ")";
+  base.cusps = cs; base.asc = ascSid; base.place = place + " (Horary #" + number + ")"; base.number = number;
   for (const n of K.PLANETS) {
     const p = base.planets[n]; p.house = houseOfJS(p.longitude, cusps); p.owns = [];
     for (let h = 1; h <= 12; h++) if (K.RASI_LORD[cuspSigns[h - 1]] === n) p.owns.push(h);
@@ -11670,7 +11952,7 @@ function runBTR() {
     `<div class="kv"><span>Active RPs</span><b>${res.rp_set.join(", ")}</b></div>` +
     `<div class="kv"><span>Suggested time</span><b>${res.best.time}</b></div>`;
   const rp = res.ruling_planets.map(r =>
-    `${r.planet}${r.rejected ? '<span class="small">(rej)</span>' : ""}`).join(", ");
+    `${r.planet}${r.rejected ? '<span class="small">(rejected)</span>' : r.reserve ? '<span class="small">(reserve)</span>' : ""}`).join(", ");
   let r = `<div class="note">Ruling Planets (judgement moment): ${rp}. `
     + `Active set: <b>${res.rp_set.join(", ")}</b>.</div>`;
   r += `<div class="pred"><h3>Suggested rectified time: ${res.best.time}</h3>`
@@ -11734,27 +12016,31 @@ function runTiming() {
   let r = `<div class="note">Ruling Planets (judgement): <b>${res.rp_set.join(", ")}</b>. `
     + `Moon transit fixes the date; Lagna transit fixes the time - both must run `
     + `through RP-owned rasi / star / sub / sub-sub.</div>`;
+  const sat = res.ruling_planets.find(x => x.planet === "Saturn");
+  if (sat && (sat.times > 1 || res.ruling_planets[0] === sat)) r += `<div class="note">Saturn is a leading Ruling Planet here: expect a delay.</div>`;
+  const held = res.ruling_planets.filter(x => x.waits && !x.rejected).map(x => x.planet);
+  if (held.length) r += `<div class="note">Retrograde now: ${held.join(", ")}. In a horary matter such a planet gives its result only after it turns direct; for something due the same day this does not matter.</div>`;
   r += `<h3 style="font-size:13px;color:var(--muted)">Candidate DATES (Moon transit)</h3>`
-    + `<table><tr><th>From</th><th>To</th><th>Moon sign</th><th>Star</th><th>Sub</th></tr>`;
+    + `<table><tr><th>From</th><th>To</th><th>Moon sign</th><th>Star</th><th>Sub</th><th>Fit</th></tr>`;
   res.moon_windows.forEach(w => {
     r += `<tr><td>${w.from}</td><td>${w.to}</td><td>${w.moon_sign}</td>`
-      + `<td>${w.moon_star}</td><td>${w.moon_sub}</td></tr>`;
+      + `<td>${w.moon_star}</td><td>${w.moon_sub}</td><td>${Math.round(w.fit * 100)}%</td></tr>`;
   });
   r += `</table>`;
   const dash = res.candidates.length && res.candidates[0].dasha;
   r += `<h3 style="font-size:13px;color:var(--muted);margin-top:14px">`
     + `Precise TIME windows (Lagna transit)</h3><table><tr><th>Date</th>`
-    + `<th>From-To</th><th>Lagna</th><th>Lord</th><th>Sub</th><th>SubSub</th>`
+    + `<th>From-To</th><th>Lagna</th><th>Lord</th><th>Sub</th><th>SubSub</th><th>Fit</th>`
     + (dash ? `<th>Dasa</th>` : ``) + `</tr>`;
   res.candidates.forEach(c => {
     r += `<tr><td>${c.date}</td><td>${c.from.slice(11)}-${c.to.slice(11)}</td>`
       + `<td>${c.lagna_sign}</td><td>${c.lagna_lord}</td><td>${c.lagna_sub}</td>`
-      + `<td>${c.lagna_subsub}</td>`
+      + `<td>${c.lagna_subsub}</td><td>${Math.round(c.fit * 100)}%</td>`
       + (dash ? `<td class="${c.dasha_favorable ? "" : "small"}">${c.dasha}`
         + `${c.dasha_favorable ? "" : " (weak)"}</td>` : ``) + `</tr>`;
   });
   r += `</table><div class="note">Only the Ruling Planets at the judgement moment `
-    + `are used (per the day-to-day-events rule). If birth details were given, the `
+    + `are used (per the day-to-day-events rule). Fit = how closely the lords follow the Ruling Planets in order of strength, each used once; best first. If birth details were given, the `
     + `Dasa column shows whether the running periods also signify the event.</div>`;
   document.getElementById("tabs").innerHTML = "";
   document.getElementById("view").innerHTML = r;
@@ -11976,7 +12262,7 @@ function renderSummary() {
 }
 const TABS = [["chart", "Planets"], ["diagram", "Diagram"], ["cusps", "Cusps + CSL"], ["sig", "Significators"],
   ["dasha", "Dasha"], ["rp", "Ruling Planets"], ["pred", "Predictions"],
-  ["event", "Events"], ["subs", "249 Subs"]];
+  ["event", "Events"], ["when", "When"], ["subs", "249 Subs"]];
 function buildTabs() {
   const t = document.getElementById("tabs"); t.innerHTML = "";
   TABS.forEach(kv => {
@@ -11993,7 +12279,45 @@ function showTab(k) {
   document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.k === k));
   document.getElementById("view").innerHTML = RENDER[k](CHART);
 }
+// The periods in which an event can come: [cusp judged, houses that give, houses that deny, houses the lords must cover]
+const WHEN = {
+  "Marriage": [7, [2, 5, 7, 8, 11], [1, 4, 6, 10, 12], [7]], "Child birth": [5, [2, 5, 11], [1, 4, 10], [5]],
+  "New job": [10, [2, 6, 10, 11], [1, 5, 9], [6]], "Promotion": [10, [2, 6, 10, 11], [1, 5, 8, 9, 12], [10]],
+  "Change of job": [10, [1, 2, 5, 6, 9, 10], [], [6, 10]], "Transfer": [10, [3, 10, 12], [], [3]],
+  "Buying a house or land": [4, [4, 11, 12], [3, 5, 10], [4]], "Selling property": [10, [3, 5, 10, 11], [4, 9, 12], [10]],
+  "Going abroad": [12, [3, 9, 12], [], [9, 12]]
+};
+const dayText = d => d.toISOString().slice(0, 10);
+function renderWhen() {
+  const box = document.getElementById("whenOut"); if (!box) return;
+  const [cusp, give, deny, need] = WHEN[gv("whenEvent")];
+  const from = new Date(gv("whenFrom") + "T00:00:00Z"), to = new Date(gv("whenTo") + "T00:00:00Z");
+  if (!(from < to)) { box.innerHTML = `<div class="bad">Give a start date that comes before the end date.</div>`; return; }
+  const A = astroLoc(), J = judgeMoment();
+  const rps = CHART.moment ? KCLASS.rulingPlanets(CHART.moment)
+    : KBTR.rulingPlanetSet({ y: J.y, mo: J.mo, d: J.d, h: J.h, mi: J.mi, s: J.s, tz: A.tz, lat: A.lat, lon: A.lon }).list;
+  const names = rps.filter(x => !x.rejected && !x.reserve).map(x => x.planet);
+  const j = KCLASS.judgeCusp(CHART, cusp, give, deny), p = KCLASS.periods(CHART, { give, deny, need, from, to, rps: names });
+  const days = p.ranked.reduce((n, x) => n + (x.end - x.start), 0), share = Math.round(100 * days / (to - from));
+  let r = `<div class="pred"><h3>Promise in the chart: ${esc(j.verdict)}</h3><div class="small">Cusp ${cusp}, sub lord ${j.csl}. `
+    + `Houses wanted: ${give.join(", ")}${deny.length ? "; against: " + deny.join(", ") : ""}. Ruling Planets: ${names.join(", ")}.</div></div>`;
+  if (j.grade === 0) r += `<div class="note">The cusp does not promise this, so the periods below carry little weight.</div>`;
+  r += `<div class="note">${p.possible} of ${p.total} periods qualify, covering <b>${share}%</b> of the time searched. `
+    + (share > 40 ? "That is a large part, so a date falling inside one is weak evidence by itself. " : "")
+    + `The list puts first the periods whose lords give the houses most clearly and are Ruling Planets.</div>`;
+  r += `<table><tr><th>Dasa / Bhukti / Antara</th><th>From</th><th>To</th><th>Houses covered</th><th>Ruling</th></tr>`
+    + p.ranked.slice(0, 12).map(x => `<tr><td><b>${x.lords.join(" / ")}</b></td><td>${dayText(x.start)}</td><td>${dayText(x.end)}</td>`
+      + `<td>${x.covered.join(", ")}</td><td>${x.ruling} of 3</td></tr>`).join("") + `</table>`;
+  box.innerHTML = p.possible ? r : r.replace(/<table>[\s\S]*$/, "") + `<div class="note">No period in these dates qualifies.</div>`;
+}
 const RENDER = {
+  when: c => {
+    const now = new Date(), end = new Date(now.getTime() + 5 * 365.25 * 86400000);
+    setTimeout(renderWhen, 0);
+    return `<label>Event</label><select id="whenEvent" onchange="renderWhen()">${Object.keys(WHEN).map(e => `<option>${esc(e)}</option>`).join("")}</select>`
+      + `<div class="row"><div><label>From</label><input id="whenFrom" type="date" value="${dayText(now)}" onchange="renderWhen()"/></div>`
+      + `<div><label>To</label><input id="whenTo" type="date" value="${dayText(end)}" onchange="renderWhen()"/></div></div><div id="whenOut" style="margin-top:14px"></div>`;
+  },
   chart: c => {
     let r = `<table><tr><th>Planet</th><th>Sign</th><th>Deg</th><th>Hse</th><th>R</th>`
       + `<th>Star</th><th>Sub</th><th>Sub-Sub</th></tr>`;
@@ -12036,14 +12360,18 @@ const RENDER = {
     }
     r += `</table><h3 style="font-size:13px;color:var(--muted);margin-top:16px">`
       + `Houses signified by each planet</h3>`
-      + `<table><tr><th>Planet</th><th>Signifies houses</th></tr>`;
+      + `<table><tr><th>Planet</th><th>Strongly</th><th>Weakly</th><th>Untenanted cusps</th><th>Acts for</th><th>Through its sub lord</th></tr>`;
     for (const n of KP.PLANETS) {
-      const m = [...KP.sigHouses(c, n)].sort((a, b) => a - b);
-      r += `<tr><td><b>${mk(n)}</b></td><td>${m.join(", ")}</td></tr>`;
+      const q = KCLASS.readPlanet(c, n);
+      r += `<tr><td><b>${mk(n)}</b></td><td><b>${KCLASS.list(q.star.strong)}</b></td><td>${KCLASS.list(q.star.weak)}</td>`
+        + `<td>${q.untenanted_cusps.join(", ") || "-"}</td><td>${q.acts_for.join(", ") || "-"}</td>`
+        + `<td>${q.sub_lord}: <b>${KCLASS.list(q.sub.strong)}</b>${q.sub.weak.length ? " (" + KCLASS.list(q.sub.weak) + ")" : ""}</td></tr>`;
     }
     r += `</table><div class="note"><b>!</b> = planet in its own star (self-star); `
       + `<b>*</b> = untenanted (no planet in its star). Per the Golden Rules of KP, `
-      + `an untenanted planet gives strong results of what it signifies.</div>`;
+      + `an untenanted planet gives strong results of what it signifies, and of every cusp it is sub lord of. `
+      + `Strong: level A; B if nobody is in the planet's star; C if the house is empty; D if the house is empty and nobody is in the owner's star. `
+      + `Rahu and Ketu act for a planet within 3\u00b020' and for their sign lord. The sub lord decides the quality of the result.</div>`;
     return r;
   },
   dasha: c => {
@@ -12062,15 +12390,16 @@ const RENDER = {
     return r + `</table>`;
   },
   rp: c => {
-    const d = KP.rulingPlanets(c);
-    let r = `<h3 style="font-size:13px;color:var(--muted)">Chart's own Ruling Planets</h3>`
+    const src = c.moment ? Object.assign({ cusps: c.cusps }, c.moment) : c, d = KCLASS.rulingPlanets(src);
+    let r = `<h3 style="font-size:13px;color:var(--muted)">${c.moment ? "Ruling Planets at the moment of the question" : "Ruling Planets at birth"}, strongest first</h3>`
       + `<table><tr><th>Planet</th><th>Role</th><th>Status</th></tr>`;
-    d.ruling_planets.forEach(x => {
-      r += `<tr><td><b>${x.planet}</b></td><td class="small">${x.role}</td>`
-        + `<td>${x.rejected ? '<span class="pill bad">rejected</span>'
-          : '<span class="pill good">active</span>'}</td></tr>`;
+    d.forEach(x => {
+      const st = x.rejected ? ["bad", "rejected: in the star of a retrograde planet"] : x.reserve ? ["mid", "reserve"]
+        : c.moment && x.waits ? ["mid", "retrograde: waits"] : ["good", "active"];
+      r += `<tr><td><b>${x.planet}</b></td><td class="small">${esc(x.role)}</td><td><span class="pill ${st[0]}">${st[1]}</span></td></tr>`;
     });
-    r += `</table>`;
+    r += `</table><div class="note">The day lord runs from sunrise to sunrise. Reserve planets are used only when the others run short.</div>`;
+    if (c.moment) return r;
     // Birth-time verification vs Ruling Planets at the astrologer's place & moment
     let A, J;
     try { A = astroLoc(); J = judgeMoment(); } catch (e) { A = null; }
@@ -12086,19 +12415,19 @@ const RENDER = {
         return `<tr><td>${lbl}</td><td><b>${pl}</b></td><td>${ok
           ? '<span class="pill good">RP</span>' : '<span class="pill bad">no</span>'}</td></tr>`;
       }).join("");
-      const subOk = rp.set.has(asc.sub_lord), starOk = rp.set.has(asc.star_lord),
-        rasiOk = rp.set.has(asc.sign_lord);
-      const v = (subOk && (starOk || rasiOk))
-        ? ["good", "Birth time is consistent with the current Ruling Planets."]
-        : (subOk || starOk)
-          ? ["mid", "Partly consistent - a small rectification may help."]
-          : ["bad", "Birth time looks inconsistent with the Ruling Planets - consider BTR."];
+      const k = KCLASS.birthTimeCheck(c, rp.list);
+      const v = k.needed ? ["bad", "The birth time does not match the Ruling Planets well - consider rectifying it in the BTR tab."]
+        : ["good", "The birth time agrees with the Ruling Planets; rectification is not needed."];
+      const more = `<ul><li>Lagna lords among the Ruling Planets now: ${k.lagnaHit.join(", ") || "none"}.</li>`
+        + `<li>Birth Ruling Planets among those now: ${k.bornHit.join(", ") || "none"}.</li>`
+        + `<li>Family link (Lagna with the 9th cusp, the father): ${k.genetic.join(", ") || "none found"}.</li>`
+        + `<li>Moon and Lagna share: ${k.moonTie.join(", ") || "nothing"}.</li></ul>`;
       r += `<div class="pred" style="margin-top:16px"><h3>Birth-time check `
         + `(Ruling Planets at the astrologer's place &amp; moment of judgement)</h3>`
         + `<div class="v"><span class="pill ${v[0]}">${v[1]}</span></div>`
         + `<div class="small">Ruling Planets now: <b>${[...rp.set].sort().join(", ")}</b> `
         + `(judged from ${esc(gv("alat"))} / ${esc(gv("alon"))} at ${esc(gv("ajdate"))} ${esc(gv("ajtime"))})</div>`
-        + `<table style="margin-top:8px"><tr><th>Birth chart chain</th><th>Lord</th><th>Ruling Planet?</th></tr>${rows}</table>`
+        + `<table style="margin-top:8px"><tr><th>Birth chart chain</th><th>Lord</th><th>Ruling Planet?</th></tr>${rows}</table>${more}`
         + `<div class="note">Per KP, for a correct birth time the Lagna's lords - `
         + `especially the SUB-LORD and star-lord - should appear among the Ruling `
         + `Planets taken at the moment you judge the chart. If they do not, the given `
@@ -12108,13 +12437,13 @@ const RENDER = {
   },
   pred: c => {
     const P = KPredict;
-    const items = [P.marriage(c), P.progeny(c, 1), P.profession(c), P.health(c),
-      P.longevity(c), P.property(c, "purchase"), P.education(c)];
+    const items = [P.marriage(c), P.progeny(c, 1), P.progeny(c, 1, true), P.profession(c), P.health(c),
+      P.longevity(c), P.property(c, "purchase"), P.property(c, "sale"), P.education(c)];
     return items.map(it => {
       const v = it.verdict || it.assessment || it.mode
         || (it.supported !== undefined ? (it.supported ? "Supported" : "Not yet supported") : "");
-      const cls = /promised and smooth|Long|Favourable|Supported/i.test(v) ? "good"
-        : /denied|Short|Unfavourable|Not yet/i.test(v) ? "bad" : "mid";
+      const cls = /^Promised$|^Long|^No marked|Job and business|^Business$|^Service/i.test(v) ? "good"
+        : /^Not promised|^Short|^No settled/i.test(v) ? "bad" : "mid";
       return `<div class="pred"><h3>${it.topic}${learnNote(it.topic)}</h3>`
         + `<div class="v"><span class="pill ${cls}">${esc(v)}</span></div>`
         + `<ul>${it.reasons.map(x => "<li>" + esc(x) + "</li>").join("")}</ul></div>`;
@@ -12143,13 +12472,15 @@ const RENDER = {
   },
   horary: c => {
     const j = KPredict.horaryForEvent(c, CTX.question);
-    const cls = /^Yes|Long \/ full|^Full/i.test(j.answer) ? "good"
+    const cls = /^Yes$|^Yes - |Long \/ full|^Full/i.test(j.answer) ? "good"
       : /^No|Short longevity/i.test(j.answer) ? "bad" : "mid";
     return `<div class="pred"><h3>Q: ${esc(CTX.question)} &middot; Horary #${CTX.num}</h3>`
       + `<div class="v"><span class="pill ${cls}">${esc(j.answer)}</span></div>`
       + `<div class="kv"><span>Primary cusp judged</span><b>${j.primary_cusp}</b></div>`
       + `<div class="kv"><span>Fructification houses</span><b>${j.event_houses.join(", ")}</b></div>`
       + `<ul>${j.reasons.map(x => "<li>" + esc(x) + "</li>").join("")}</ul>`
+      + (j.yesno ? `<h3 style="margin-top:12px">Quick yes/no test (Gulbarga): ${esc(j.yesno.answer)}</h3><ul>`
+        + j.yesno.reasons.map(x => "<li>" + esc(x) + "</li>").join("") + `</ul><div class="small">For questions with a yes or no answer only. Where the two differ, go by the full judgement above.</div>` : "")
       + (j.adverse ? `<div class="note">Adverse event: a "Yes" means the event is `
         + `astrologically indicated, not that it is desirable.</div>` : ``)
       + `</div>` + feedbackPanel(CTX.question);
@@ -12173,6 +12504,7 @@ function renderEvent() {
     + `<div class="kv"><span>Supporting houses</span><b>${j.supporting.join(", ")}</b></div>`
     + `<div class="kv"><span>Positive hits</span><b>${j.positive_hits.join(", ") || "-"}</b></div>`
     + `<div class="kv"><span>Negative hits</span><b>${j.negative_hits.join(", ") || "-"}</b></div>`
+    + (j.reasons && j.reasons.length ? `<ul>${j.reasons.map(x => "<li>" + esc(x) + "</li>").join("")}</ul>` : "")
     + `<div class="small" style="margin-top:8px">Significators: ${j.significators.join(", ")}</div></div>`;
 }
 </script>
