@@ -202,6 +202,16 @@ test("an event due the same day is timed by the Lagna alone (class example: a gu
   assert.ok(r.candidates.every(c => c.from >= "2020-08-29 12:06"));
   assert.ok(r.candidates.some(c => c.lagna_sign === "Sagittarius" && c.lagna_star === "Ketu" && c.lagna_sub === "Saturn" && /14:(1|2)/.test(c.from)));
 });
+test("in a horary question a mixed cusp sub lord is settled by its own sub lord; in a birth chart that is only a warning", () => {
+  let seen = 0;
+  for (let n = 1; n <= 249; n += 2) {
+    const c = ask(n, [2026, 3, 3, 11, 0, 0], [23.35, 85.33]), natal = Object.assign({}, c, { number: undefined });
+    const q = KCLASS.judgeCusp(c, 4, [4, 11, 12], [3, 5, 10]), b = KCLASS.judgeCusp(natal, 4, [4, 11, 12], [3, 5, 10]);
+    if (q.last_word) { seen++; assert.equal(q.grade, 1); assert.ok(q.reasons.some(t => /last word/.test(t))); }
+    else assert.equal(q.grade, b.grade);
+  }
+  assert.ok(seen > 5);
+});
 test("no reading breaks: every prediction, event and question on a natal and a horary chart", () => {
   const n = at([1990, 6, 15, 8, 30]), h = ask(100, [2024, 3, 3, 10, 0, 0]);
   for (const c of [n, h]) for (const r of [KPredict.marriage(c), KPredict.progeny(c), KPredict.progeny(c, 1, true), KPredict.profession(c), KPredict.health(c),

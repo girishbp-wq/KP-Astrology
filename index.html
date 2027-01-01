@@ -10418,7 +10418,8 @@ function readPlanet(c, p) {
 const pull = (side, houses) => side.strong.filter(h => houses.includes(h)).length * 3
   + side.weak.filter(h => houses.includes(h)).length;
 // grade: 3 promised, 2 promised with obstacles, 1 doubtful, 0 not promised
-function weigh(c, p, give, deny) {
+// `cusp`: p is being read as a cusp's sub lord, which gives or refuses permission. A period lord only has to signify the matter.
+function weigh(c, p, give, deny, cusp) {
   const r = readPlanet(c, p);
   const g1 = pull(r.star, give), d1 = pull(r.star, deny), g2 = pull(r.sub, give), d2 = pull(r.sub, deny);
   const hit = (side, hs) => side.all.filter(h => hs.includes(h));
@@ -10427,9 +10428,9 @@ function weigh(c, p, give, deny) {
   if (!g1 && !g2) grade = 0;
   else if (!d1) grade = g1 ? (subFor || !d2 ? 3 : 2) : (subFor ? 2 : 1);
   else if (subFor) grade = 2;                              // a mixed sub lord: its own sub lord has the last word
-  else grade = g1 > d1 ? 2 : 1;
+  else grade = cusp && c.number && d2 > g2 ? 1 : g1 > d1 ? 2 : 1;   // in a horary question, when that is against, it is not promised
   return { planet: p, read: r, grade, give_star: hit(r.star, give), deny_star: hit(r.star, deny),
-    give_sub: hit(r.sub, give), deny_sub: hit(r.sub, deny), g1, d1, g2, d2 };
+    give_sub: hit(r.sub, give), deny_sub: hit(r.sub, deny), g1, d1, g2, d2, last_word: !!cusp && g1 > 0 && d1 > 0 && d2 > g2 };
 }
 const GRADE = ["Not promised", "Doubtful - the denying houses are stronger", "Promised, with delay or obstacles", "Promised"];
 function explain(w, give, deny) {
@@ -10442,10 +10443,11 @@ function explain(w, give, deny) {
   out.push(`Its sub lord ${r.sub_lord} signifies strongly ${list(r.sub.strong)}` + (r.sub.weak.length ? `; weakly ${list(r.sub.weak)}` : "") + ".");
   out.push(`Houses for the event (${list(give)}): ${list(w.give_star)} by itself, ${list(w.give_sub)} through its sub lord. `
     + `Houses against (${list(deny)}): ${list(w.deny_star)} by itself, ${list(w.deny_sub)} through its sub lord.`);
+  if (w.last_word) out.push(`${w.planet} gives both sides, and its sub lord ${r.sub_lord}, which has the last word, leans against.` + (w.grade >= 2 ? " In a birth chart take this as a warning of difficulty, not as a refusal." : ""));
   return out;
 }
 function judgeCusp(c, cusp, give, deny) {
-  const s = c.cusps[cusp - 1].sub_lord, w = weigh(c, s, give, deny);
+  const s = c.cusps[cusp - 1].sub_lord, w = weigh(c, s, give, deny, true);
   return Object.assign(w, { cusp, csl: s, verdict: GRADE[w.grade], reasons: explain(w, give, deny) });
 }
 
