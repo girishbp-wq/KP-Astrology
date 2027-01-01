@@ -10658,7 +10658,7 @@ const both=j=>[...new Set([...j.read.star.all,...j.read.sub.all])].sort((a,b)=>a
 const gives=(j,h)=>j.read.star.all.includes(h)||j.read.sub.all.includes(h);
 const firmly=(j,h)=>j.read.star.strong.includes(h)||j.read.sub.strong.includes(h);
 const dual=(c,p)=>p==="Mercury"||DUAL.has(c.planets[p].sign)||DUAL.has(c.planets[c.planets[p].star_lord].sign);
-const MARRY=[2,5,7,8,11], UNMARRY=[1,4,6,10,12], BIRTH=[2,5,11], NOBIRTH=[1,4,10];
+const MARRY=[2,5,7,8,11], UNMARRY=[1,4,6,10], BIRTH=[2,5,11], NOBIRTH=[1,4,10];
 
 
 function marriage(c){
@@ -10674,7 +10674,7 @@ function marriage(c){
   if(failed) reasons.push(`The 5th sub lord ${j5.csl} ties 4 with 5: a love affair may not end in marriage.`);
   const multi=dual(c,s), sp7=c.planets[s];
   if(multi) reasons.push(`The 7th sub lord ${s}${s==="Mercury"?", a dual planet,":` (or its star lord ${sp7.star_lord}) in a dual sign`}: more than one marriage or relationship is possible.`);
-  const j2=R.judgeCusp(c,2,[2,7,8,11],[1,6,10,12]);
+  const j2=R.judgeCusp(c,2,[2,7,8,11],[1,6,10]);
   if(multi) reasons.push(`Second marriage, 2nd sub lord ${j2.csl}: ${gives(j2,7)&&j2.grade>=2?"supported":gives(j2,7)?"weakly supported":"not supported as a legal marriage (no link to 7)"}.`);
   if(c.planets.Moon.sub_lord==="Saturn"||c.planets.Saturn.sub_lord==="Moon") reasons.push("The Moon and Saturn are tied by sub: the class counts this as unhelpful for marriage.");
   if(s==="Saturn"||R.readPlanet(c,"Saturn").star.strong.includes(7)) reasons.push("Saturn bears on the 7th: marriage tends to come late.");
@@ -10907,7 +10907,7 @@ function horary(c,pc,eventHouses,opts){ opts=opts||{};
   return {topic:"Horary judgement",primary_cusp:pc,csl:j.csl,promised:j.grade>=2,query_genuine:h.genuine,eleventh_positive:h.eleventh.grade>=2,outcome,reasons,yesno,deny};
 }
 // Where the class names the denying houses itself
-const HORARY_RULES={"Marriage":{deny:[1,4,6,10,12],give:[2,5,7,8,11]},"Love marriage":{deny:[4,6,10,12]},"Second marriage":{deny:[1,6,10,12]},
+const HORARY_RULES={"Marriage":{deny:[1,4,6,10],give:[2,5,7,8,11]},"Love marriage":{deny:[4,6,10]},"Second marriage":{deny:[1,6,10]},
   "Child birth":{deny:[1,4,10],noRetro:true},"Child birth (the husband asks)":{deny:[1,4,10],noRetro:true},"Pregnancy":{deny:[1,4,10],noRetro:true},"Second child":{deny:[1,4,10]},"Third child":{deny:[1,4,10]},
   "New job / employment":{deny:[1,5,9]},"Change of job":{deny:[4,8,12],give:[1,5,9,2,6,10]},"Promotion":{deny:[1,5,9,8,12]},"Business start":{deny:[1,5,9,12]},
   "Property purchase":{deny:[3,5,10]},"Vehicle purchase":{deny:[3,5,10]},"Property sale":{deny:[4,9,12],give:[3,5,10,11]},
@@ -11001,6 +11001,10 @@ function horaryForEvent(c, label) {
   const rank = { "Yes": 5, "Yes, with delay or obstacles": 4, "Yes, but only after a wait": 3, "Not now": 2.5, "Unlikely": 2, "No": 1 };
   const res = tries.map(h => horary(c, h, give, rule)).sort((a, b) => rank[b.outcome] - rank[a.outcome])[0];
   if (label === "Recovery of money owed to you") moneyOwed(c, res);
+  if (/marriage$/i.test(label) && !adverse) {   // the 12th disturbs a marriage but does not deny it
+    const q = R.readPlanet(c, res.csl);
+    if ([...q.star.all, ...q.sub.all].includes(12)) res.reasons.push("The cusp's sub lord also gives the 12th house: hurdles or distance, but by itself not a denial.");
+  }
   res.question = label; res.event_houses = give; res.adverse = adverse;
   res.answer = adverse ? { "Yes": "Yes - the event is indicated", "No": "No - not indicated", "Unlikely": "Unlikely - not clearly indicated", "Not now": "Not now - held back at present" }[res.outcome]
     || "Possible - indicated, but not clearly" : res.outcome;
@@ -11270,7 +11274,7 @@ function rectifyWithEvents(birth, judge, windowMinutes, events, stepSeconds, eve
 // ---- facts of life ----
 // The class also corrects a time without Ruling Planets: move it until the sub lord of the cusp agrees with what is already
 // known. `ok` reads one chart; the sub lord of a cusp stays the same for a few minutes, so the answer comes in spans.
-const MARRIED = [[2, 5, 7, 8, 11], [1, 4, 6, 10, 12]], CHILD = [[2, 5, 11], [1, 4, 10]], HOUSE = [[4, 11, 12], [3, 5, 10]];
+const MARRIED = [[2, 5, 7, 8, 11], [1, 4, 6, 10]], CHILD = [[2, 5, 11], [1, 4, 10]], HOUSE = [[4, 11, 12], [3, 5, 10]];
 const DUAL = ["Gemini", "Virgo", "Sagittarius", "Pisces"];
 const twice = c => { const s = c.cusps[6].sub_lord, q = c.planets[s]; return s === "Mercury" || DUAL.includes(q.sign) || DUAL.includes(c.planets[q.star_lord].sign); };
 const grade = (c, h, m) => KCLASS.judgeCusp(c, h, m[0], m[1]).grade;
@@ -12554,7 +12558,7 @@ function showTab(k) {
 }
 // The periods in which an event can come: [cusp judged, houses that give, houses that deny, houses the lords must cover]
 const WHEN = {
-  "Marriage": [7, [2, 5, 7, 8, 11], [1, 4, 6, 10, 12], [2, 7]], "Child birth": [5, [2, 5, 11], [1, 4, 10], [5]],
+  "Marriage": [7, [2, 5, 7, 8, 11], [1, 4, 6, 10], [2, 7]], "Child birth": [5, [2, 5, 11], [1, 4, 10], [5]],
   "New job": [10, [2, 6, 10, 11], [1, 5, 9], [6]], "Promotion": [10, [2, 6, 10, 11], [1, 5, 8, 9, 12], [10]],
   "Change of job": [10, [1, 2, 5, 6, 9, 10], [], [6, 10]], "Transfer": [10, [3, 10, 12], [], [3]],
   "Buying a house or land": [4, [4, 11, 12], [3, 5, 10], [4]], "Selling property": [10, [3, 5, 10, 11], [4, 9, 12], [10]],
