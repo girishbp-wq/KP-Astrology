@@ -39,7 +39,7 @@ Works for natal and horary charts alike.
   rasi-lord, day-lord, plus nodes), with the retrograde-star rejection rule.
 - **KP Horary (1–249)** — casts a chart from the querent's number with the
   ascendant fixed to that sub, cusps solved for the place of judgement. You pick
-  the **question** from a dropdown of 37 questions drawn from the KP chapters —
+  the **question** from a dropdown of 41 questions drawn from the KP chapters —
   grouped as Longevity; Marriage & married life (marriage, engagement, love
   marriage, second marriage, divorce/separation); Progeny (child birth,
   pregnancy, second/third child); Profession & education (new job, change of
@@ -85,9 +85,24 @@ The page weighs what each planet signifies as the lessons do, instead of pooling
 - **Birth date not known** (BTR): the year by Jupiter, the month by the Sun and the date by the Moon, each in
   signs and stars ruled by Ruling Planets. It gives candidates to check, not one certain date.
 - **When** tab: the dasa periods that fit an event, with the share of the searched time they cover. On 18
-  dated events from the lessons the periods held 17, but about 14 would be expected by chance, so a
+  dated events from the lessons the periods held 16, but about 13 would be expected by chance, so a
   matching period is weak evidence by itself. A bhukti lord that both gives and denies ranks lower unless
   it is a Ruling Planet. The likeliest day within a period was right in one of two lesson examples.
+  A marriage period must cover both the 2nd and the 7th.
+- **The last word (horary).** If a cusp's sub lord gives both sides and its own sub lord leans against the event,
+  the answer is *doubtful*. A birth chart keeps its grade and shows a warning instead: applied there, the strict
+  rule did no better than chance on the lessons' dated events.
+- **The 11th is the wish.** It is never counted against something the person wants.
+- **More horary questions:** inheritance, recovery of money owed, and winning a match, election or contest (this one
+  agreed with one lesson example and not with the other, and is not for betting). The page also shows how many of
+  the 249 numbers would give the same answer at that moment.
+- **Timing within one day** follows only the Lagna from the moment of asking, with all four of its lords Ruling
+  Planets; reserves are tried if nothing is found. "Not before" and "Not after" limit it to sensible hours. Often
+  several times fit.
+- **Readings for cusps 1 to 4** (Cusps tab) and the **KP script of each planet** (Significators tab) in plain words.
+- **Job or business** compares the 6th and 7th cusps after the 10th. **Longevity** counts 5, 9 and 11 among the
+  life-giving houses. Moon and Saturn running together are marked as delay.
+- **Left out on purpose:** the lessons' examples of infant death, any date of death, and the sex of a child.
 
 `tests/class_rules.test.js` checks the page against the lessons' worked examples. The examples show that
 the page follows the lessons; they do not measure how often the rules come true.
