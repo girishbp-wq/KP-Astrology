@@ -113,6 +113,23 @@ for (const [name, judged, jp, [y, mo, d, h, mi], span, pick, place] of PICKS) te
   const top = Math.max(...all.map(a => a[1]));
   assert.ok(all.some(a => a[1] === top && Math.abs(a[0] - pick * 60) <= 75), "best fit at minute " + (all.find(a => a[1] === top)[0] / 60).toFixed(1));
 });
+test("birth date not known: the year, then the date within the days the family remembers", () => {
+  const judge = { y: 2021, mo: 8, d: 10, h: 9, mi: 39, s: 0, tz: 5.5, lat: 23.35, lon: 85.33 };
+  const wide = KBTR.findBirthDate(judge, { from: 1965, to: 1966, months: [9, 10], tz: 5.5, max: 4 });
+  for (const w of wide.windows) assert.equal(new Date(w.start).getUTCFullYear(), 1966);
+  // the family remembered the days just after 14 October; the lesson's answer is 18 October, 3 in the morning
+  const r = KBTR.findBirthDate(judge, { from: 1966, to: 1966, months: [10], first: 15, last: 19, tz: 5.5 });
+  const born = Date.UTC(1966, 9, 18, 3, 0) - 5.5 * 3600000;
+  for (let h = 0; h < 24; h += 3) assert.ok(KBTR.findBirthDate(Object.assign({}, judge, { y: 2027, mo: 1, d: 1, h }), { from: 1984, to: 1984, months: [3], tz: 5.5 }).windows.length, "never empty");
+  assert.ok(r.windows[0].start <= born && born < r.windows[0].end, new Date(r.windows[0].start).toISOString());
+});
+test("a question about a relative is read from that person's house", () => {
+  const c = ask(213, [2021, 1, 8, 14, 0, 0]), t = KCLASS.rotate(c, 11);              // about an elder brother
+  assert.equal(t.cusps[0].longitude, c.cusps[10].longitude); assert.equal(t.cusps[6].longitude, c.cusps[4].longitude);
+  for (const p of KP.PLANETS) { assert.equal(t.planets[p].house, (c.planets[p].house - 11 + 12) % 12 + 1);
+    assert.equal(ctx.houseOfJS(c.planets[p].longitude, arr(t.cusps.map(x => x.longitude))), t.planets[p].house); }
+  assert.equal(KCLASS.rotate(c, 1), c);
+});
 test("the time search looks at the whole range before it cuts the list", () => {
   const r = KTIME.predictEvent({ judge: { y: 2021, mo: 5, d: 14, h: 8, mi: 55, s: 0, tz: 5.5, lat: 23.35, lon: 85.33 }, tz: 5.5, lat: 23.35, lon: 85.33,
     start: { y: 2021, mo: 5, d: 14 }, end: { y: 2021, mo: 6, d: 14 }, maxCandidates: 5 });

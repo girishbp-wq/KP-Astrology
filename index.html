@@ -117,13 +117,29 @@ select#event{font-size:13px}
         <div class="row">
           <div><label>Timezone</label><input id="btz" type="number" step="0.25" value="5.5"/></div>
           <div><label>Doubt scenario</label>
-            <select id="bscn">
+            <select id="bscn" onchange="document.getElementById('bUnknown').classList.toggle('hidden', this.value !== 'nodate')">
               <option value="minutes">Off by minutes</option>
               <option value="hour">Off by ~1 hour</option>
               <option value="hours">Off by a few hours</option>
               <option value="ampm">AM/PM confusion</option>
               <option value="onlydate">Only date known</option>
+              <option value="nodate">Birth date not known</option>
             </select></div>
+        </div>
+        <div id="bUnknown" class="hidden">
+          <div class="row">
+            <div><label>Born between (year)</label><input id="byear1" type="number" value="1984"/></div>
+            <div><label>and (year)</label><input id="byear2" type="number" value="1986"/></div>
+          </div>
+          <div class="row">
+            <div><label>From month (1-12)</label><input id="bmonth1" type="number" min="1" max="12" value="1"/></div>
+            <div><label>day</label><input id="bday1" type="number" min="1" max="31" value="1"/></div>
+          </div>
+          <div class="row">
+            <div><label>To month (1-12)</label><input id="bmonth2" type="number" min="1" max="12" value="12"/></div>
+            <div><label>day</label><input id="bday2" type="number" min="1" max="31" value="31"/></div>
+          </div>
+          <div class="note">Narrow the years and days by what the family remembers (a festival, the season, a brother's or sister's age).</div>
         </div>
         <label>Known life events (optional - refine BTR by matching)</label>
         <div class="row">
@@ -190,6 +206,12 @@ select#event{font-size:13px}
         <label>Timezone</label><input id="htz" type="number" step="0.25" value="5.5"/>
         <label>Question / event being asked</label>
         <select id="hquestion"></select>
+        <label>The question is about</label>
+        <select id="hperson">
+          <option value="1">the person asking</option><option value="7">their husband or wife</option>
+          <option value="5">their child</option><option value="4">their mother</option><option value="9">their father</option>
+          <option value="11">their elder brother or sister</option><option value="3">their younger brother or sister</option>
+        </select>
       </div>
 
       <button class="primary" onclick="generate()">Generate chart</button>
@@ -10298,7 +10320,7 @@ function currentDasha(timeline, when){ const chain=[]; let nodes=timeline;
   while(nodes&&nodes.length){ let act=null; for(const n of nodes){ if(n.start<=when&&when<n.end){act=n;break;} }
     if(!act) break; chain.push([act.lord,act.level]); nodes=act.children; } return chain; }
 
-return {PLANETS,RASIS,NAKS,resolve,build249,buildChart,ayanamsa,moonSidereal,geocentricLat,
+return {PLANETS,RASIS,NAKS,resolve,build249,buildChart,ayanamsa,moonSidereal,siderealLon,geocentricLat,
         cuspalSignificators,strongestCuspal,housesSignifiedBy,houseSignificators,planetMarker,isSelfStar,isUntenanted,
         planetSignifies,sigHouses,rulingPlanets,moonBalance,mahadashaTimeline,currentDasha,
         MOVABLE,FIXED,DUAL,BARREN,RASI_LORD,dms,norm};
@@ -10472,7 +10494,7 @@ function horary(c, cusp, give, deny) {
   steps.push({ ok: j.grade >= 2, text: `Cusp ${cusp}, sub lord ${j.csl}: ${j.verdict.toLowerCase()}.` });
   const w11 = judgeCusp(c, 11, [...new Set([...give, 11])], deny), w1 = judgeCusp(c, 1, [...new Set([...give, 11])], deny);
   steps.push({ ok: w11.grade >= 2, text: `11th cusp (fulfilment of the wish), sub lord ${w11.csl}: ${w11.grade >= 2 ? "supports it" : "does not support it"}.` });
-  steps.push({ ok: w1.grade >= 2, text: `1st cusp (the person asking), sub lord ${w1.csl}: ${w1.grade >= 2 ? "supports it" : "does not support it"}.` });
+  steps.push({ ok: w1.grade >= 2, text: `1st cusp (the person ${c.turned ? "the question is about" : "asking"}), sub lord ${w1.csl}: ${w1.grade >= 2 ? "supports it" : "does not support it"}.` });
   let outcome;
   if (j.grade === 0 || blocked) outcome = "No";
   else if (j.grade === 1 || (w11.grade < 2 && w1.grade < 2)) outcome = "Unlikely";
@@ -10480,6 +10502,14 @@ function horary(c, cusp, give, deny) {
   else if (j.grade === 3 && w11.grade >= 2) outcome = "Yes";
   else outcome = "Yes, with delay or obstacles";
   return { judged: j, genuine, waits, blocked, eleventh: w11, first: w1, steps, outcome };
+}
+
+// ---- a question about someone else: that person's house becomes the 1st ----
+function rotate(c, h) {
+  if (h === 1) return c;
+  const turn = x => (x - h + 12) % 12 + 1, planets = {};
+  P.forEach(p => { const q = c.planets[p]; planets[p] = Object.assign({}, q, { house: turn(q.house), owns: q.owns.map(turn) }); });
+  return Object.assign({}, c, { planets, cusps: c.cusps.map((_, i) => Object.assign({}, c.cusps[(i + h - 1) % 12], { house: i + 1 })), number_cusp: c.cusps[0], turned: h });
 }
 
 // ---- when: the periods in which the running lords can give the event ----
@@ -10541,7 +10571,7 @@ function birthTimeCheck(c, rps) {
   return { lagnaHit, bornHit, genetic, moonTie, needed: lagnaHit.length < 2 };   // two of the Lagna's three lords; the longer birth list matches too easily to decide
 }
 
-return { readPlanet, fitChain, birthTimeCheck, starLevel, agentsOf, weigh, judgeCusp, explain, GRADE, dayLord, rulingPlanets, usable, gulbarga, horary, lordFit, periods, list, nums, CONJ };
+return { rotate, readPlanet, fitChain, birthTimeCheck, starLevel, agentsOf, weigh, judgeCusp, explain, GRADE, dayLord, rulingPlanets, usable, gulbarga, horary, lordFit, periods, list, nums, CONJ };
 });
 </script>
 <script>/* KP prediction modules (browser/Node) - mirrors kp_engine/predictions.py.
@@ -10795,12 +10825,12 @@ function horary(c,pc,eventHouses,opts){ opts=opts||{};
   const reasons=h.steps.map(x=>(x.ok?"\u2713 ":"\u2717 ")+x.text).concat(j.reasons);
   let outcome=h.outcome;
   if(opts.noRetro&&h.waits&&outcome!=="No"){ outcome="No"; reasons.push("For a child, the cusp's sub lord must not be retrograde: the class reads this as denied."); }
-  let yesno=null; if(c.moment){ yesno=R.gulbarga(c.cusps[0],c.moment); }
+  let yesno=null; if(c.moment){ yesno=R.gulbarga(c.number_cusp||c.cusps[0],c.moment); }
   return {topic:"Horary judgement",primary_cusp:pc,csl:j.csl,promised:j.grade>=2,query_genuine:h.genuine,eleventh_positive:h.eleventh.grade>=2,outcome,reasons,yesno,deny};
 }
 // Where the class names the denying houses itself
 const HORARY_RULES={"Marriage":{deny:[1,4,6,10,12],give:[2,5,7,8,11]},"Love marriage":{deny:[4,6,10,12]},
-  "Child birth":{deny:[1,4,10],noRetro:true},"Pregnancy":{deny:[1,4,10],noRetro:true},"Second child":{deny:[1,4,10]},"Third child":{deny:[1,4,10]},
+  "Child birth":{deny:[1,4,10],noRetro:true},"Child birth (the husband asks)":{deny:[1,4,10],noRetro:true},"Pregnancy":{deny:[1,4,10],noRetro:true},"Second child":{deny:[1,4,10]},"Third child":{deny:[1,4,10]},
   "New job / employment":{deny:[1,5,9]},"Change of job":{deny:[4,8,12],give:[1,5,9,2,6,10]},"Promotion":{deny:[1,5,9,8,12]},"Business start":{deny:[1,5,9,12]},
   "Property purchase":{deny:[3,5,10]},"Vehicle purchase":{deny:[3,5,10]},"Property sale":{deny:[4,9,12],give:[3,5,10,11]},
   "Loan / finance":{deny:[5,8,12]}};
@@ -10813,6 +10843,7 @@ const HORARY_EVENTS = {
   "Second marriage": [9, [7, 9, 11], false],
   "Divorce / separation": [7, [1, 6, 10], true],
   "Child birth": [5, [2, 5, 11], false],
+  "Child birth (the husband asks)": [11, [2, 5, 11], false],
   "Pregnancy": [5, [2, 5, 11], false],
   "Second child": [7, [2, 7, 11], false],
   "Third child": [9, [2, 9, 11], false],
@@ -10998,6 +11029,39 @@ function moonNakshatraSpans(date, judge) {
 }
 
 
+// ---- the birth date itself is not known ----
+// The class fixes the year by Jupiter, the month by the Sun and the date by the Moon: each should stand in a sign (the Moon
+// also in a star) whose lord is a Ruling Planet, the strongest first. o: {from, to (years), months: [1..12], first, last (day in the first and
+// the last of those months), tz, max}
+function findBirthDate(judge, o) {
+  const rp = rulingPlanetSet(judge), DAY = 86400000, out = [];
+  const at = (n, ms) => KP.resolve(KP.siderealLon(n, Astronomy.MakeTime(new Date(ms)), 2440587.5 + ms / DAY));
+  const fit = (ch, keys) => KCLASS.fitChain(rp.list, ch, keys).score;
+  for (let y = o.from; y <= o.to; y++) for (const m of o.months) {
+    const first = m === o.months[0] && o.first || 1, last = m === o.months[o.months.length - 1] && o.last || 31;
+    const t0 = Date.UTC(y, m - 1, first) - o.tz * 3600000, t1 = Math.min(Date.UTC(y, m - 1, last + 1), Date.UTC(y, m, 1)) - o.tz * 3600000; let cur = null;
+    for (let t = t0; t < t1; t += 1800000) {
+      const moon = at("Moon", t);
+      if (cur && cur.moon.star_lord === moon.star_lord && cur.moon.sign === moon.sign) { cur.end = t + 1800000; continue; }
+      if (cur) out.push(cur);
+      cur = { start: t, end: t + 1800000, moon };
+    }
+    if (cur) out.push(cur);
+  }
+  // both Moon lords among the Ruling Planets; failing that count the reserves; failing that accept one of the two
+  const any = new Set(rp.list.filter(r => !r.rejected).map(r => r.planet)), both = S => out.filter(w => S.has(w.moon.sign_lord) && S.has(w.moon.star_lord));
+  let keep = both(rp.set), level = 1;
+  if (!keep.length) { keep = both(any); level = 2; }
+  if (!keep.length) { keep = out.filter(w => any.has(w.moon.sign_lord) || any.has(w.moon.star_lord)); level = 3; }
+  keep.forEach(w => {
+    w.jupiter = at("Jupiter", w.start); w.sun = at("Sun", w.start);
+    w.parts = { year: fit(w.jupiter, ["sign_lord"]), month: fit(w.sun, ["sign_lord"]), date: fit(w.moon, ["sign_lord", "star_lord"]) };
+    w.score = +(0.4 * w.parts.year + 0.2 * w.parts.month + 0.4 * w.parts.date).toFixed(4);
+  });
+  keep.sort((a, b) => b.score - a.score || a.start - b.start);
+  return { list: rp.list, rp_set: [...rp.set], searched: out.length, windows: keep.slice(0, o.max || 20), matched: keep.length, level };
+}
+
 // ---- event catalog + event-matching rectification ----
 const EVENT_CATALOG = {
   "Marriage": [2, 7, 11],
@@ -11094,7 +11158,7 @@ function rectifyWithEvents(birth, judge, windowMinutes, events, stepSeconds, eve
 }
 
 return { parseLat, parseLon, toDMS, ascendantChain, rulingPlanetSet, rectify,
-  moonNakshatraSpans, SCENARIO_WINDOWS, EVENT_CATALOG, rectifyWithEvents, fitOf };
+  moonNakshatraSpans, findBirthDate, SCENARIO_WINDOWS, EVENT_CATALOG, rectifyWithEvents, fitOf };
 });
 </script>
 <script>/* KP transit event-timing (browser/Node) - mirrors kp_engine/timing.py.
@@ -11920,7 +11984,8 @@ function generate() {
       const A = astroLoc(); const J = judgeMoment();
       CHART = horaryChart(num, A.tz, A.lat, A.lon, "judgement",
         { y: J.y, mo: J.mo, d: J.d, h: J.h, mi: J.mi, s: J.s });
-      CTX = { mode: "horary", num, question: gv("hquestion") };
+      CTX = { mode: "horary", num, question: gv("hquestion"), person: +gv("hperson"),
+        about: document.getElementById("hperson").selectedOptions[0].text };
       renderSummary(); buildTabs(); showTab("chart");
     } else if (MODE === "btr") {
       runBTR();
@@ -11943,6 +12008,7 @@ function runBTR() {
   const judge = { y: J.y, mo: J.mo, d: J.d, h: J.h, mi: J.mi, s: J.s,
     tz: A.tz, lat: A.lat, lon: A.lon };
   const birth = { y: d[0], mo: d[1], d: d[2], h: t[0], mi: t[1], s: t[2] || 0, tz, lat, lon };
+  if (scn === "nodate") { runFindDate(judge, tz); return; }
   if (BTR_EVENTS.length) { runBTREvents(birth, judge, win); return; }
   const res = KBTR.rectify(birth, judge, win, 20);
   CHART = null; CTX = { mode: "btr" };
@@ -11984,6 +12050,27 @@ function runBTR() {
     + `finalising (per the KSK BTR write-up).</div>`;
   document.getElementById("tabs").innerHTML = "";
   document.getElementById("view").innerHTML = r;
+}
+
+function runFindDate(judge, tz) {
+  const y1 = +gv("byear1"), y2 = +gv("byear2"), m1 = +gv("bmonth1"), m2 = +gv("bmonth2");
+  if (!(y1 > 1000 && y1 <= y2)) throw new Error("the first year must not be after the last year");
+  if (![m1, m2].every(m => m >= 1 && m <= 12)) throw new Error("months must be between 1 and 12");
+  const months = []; for (let m = m1; ; m = m % 12 + 1) { months.push(m); if (m === m2) break; }
+  if ((y2 - y1 + 1) * months.length > 180) throw new Error("search at most 15 full years at a time");
+  const res = KBTR.findBirthDate(judge, { from: y1, to: y2, months, first: +gv("bday1"), last: +gv("bday2"), tz, max: 20 });
+  CHART = null; CTX = { mode: "btr" };
+  const show = ms => new Date(ms + tz * 3600000).toISOString().slice(0, 16).replace("T", " "), pct = x => Math.round(x * 100) + "%";
+  document.getElementById("summary").innerHTML = `<div class="kv"><span>Searched</span><b>${y1} to ${y2}</b></div>`
+    + `<div class="kv"><span>Active RPs</span><b>${res.rp_set.join(", ")}</b></div>`;
+  document.getElementById("tabs").innerHTML = "";
+  document.getElementById("view").innerHTML = `<div class="note">Jupiter's sign gives the year, the Sun's sign the month, the Moon's sign and star the date. `
+    + `${res.matched} of ${res.searched} Moon periods have ${["", "Ruling Planets for both lords", "Ruling Planets for both lords once the reserves are counted", "a Ruling Planet for only one of the two lords, which is weak: try again at another moment"][res.level]}. The best fits are shown.</div>`
+    + `<table><tr><th>From</th><th>To</th><th>Jupiter in</th><th>Sun in</th><th>Moon in</th><th>Moon star</th><th>Fit</th></tr>`
+    + res.windows.map(w => `<tr><td><b>${show(w.start)}</b></td><td>${show(w.end)}</td><td>${w.jupiter.sign} (${w.jupiter.sign_lord})</td>`
+      + `<td>${w.sun.sign} (${w.sun.sign_lord})</td><td>${w.moon.sign} (${w.moon.sign_lord})</td><td>${w.moon.star_lord}</td><td>${pct(w.score)}</td></tr>`).join("")
+    + `</table><div class="note">These are candidates, not an answer. Take the date that agrees with what the family remembers, enter it above with `
+    + `"Only date known" to find the time, then test the chart against dated events in the person's life.</div>`;
 }
 
 function runTiming() {
@@ -12471,10 +12558,11 @@ const RENDER = {
     return r + `</table></div>`;
   },
   horary: c => {
-    const j = KPredict.horaryForEvent(c, CTX.question);
+    const j = KPredict.horaryForEvent(KCLASS.rotate(c, CTX.person), CTX.question);
     const cls = /^Yes$|^Yes - |Long \/ full|^Full/i.test(j.answer) ? "good"
       : /^No|Short longevity/i.test(j.answer) ? "bad" : "mid";
     return `<div class="pred"><h3>Q: ${esc(CTX.question)} &middot; Horary #${CTX.num}</h3>`
+      + (CTX.person > 1 ? `<div class="note">About ${esc(CTX.about)}: house ${CTX.person} of the number's chart is read as the 1st. The houses below are counted from there.</div>` : "")
       + `<div class="v"><span class="pill ${cls}">${esc(j.answer)}</span></div>`
       + `<div class="kv"><span>Primary cusp judged</span><b>${j.primary_cusp}</b></div>`
       + `<div class="kv"><span>Fructification houses</span><b>${j.event_houses.join(", ")}</b></div>`
