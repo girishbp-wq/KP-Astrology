@@ -10945,8 +10945,23 @@ const HORARY_EVENTS = {
   "Passport / visa": [3, [9, 11, 12], false],
   "Success in litigation": [6, [1, 6, 11], false],
   "Recovery of lost article": [2, [2, 6, 11], false],
-  "Winning in love": [11, [5, 7, 11], false]
+  "Winning in love": [11, [5, 7, 11], false],
+  "Inheritance": [8, [2, 6, 11], false],
+  "Winning a match, election or contest": [6, [2, 3, 6, 10, 11], false]
 };
+// A contest: the side asked about is the 1st house, the other side the 7th. For each side the class reads the 6th (victory),
+// the 11th and the 1st, by star and by sub. What lifts the other side (2, 3, 6, 10, 11 from the 7th) is 4, 5, 8, 9, 12 here.
+function contest(c){
+  const give=[2,3,6,10,11], deny=[4,5,8,9,12], ord=h=>h===1?"1st":`${h}th`;
+  const side=x=>[6,11,1].map(h=>{ const j=R.judgeCusp(x,h,give,deny); return {h,csl:j.csl,net:j.g1+j.g2-j.d1-j.d2,j}; });
+  const sum=a=>a.reduce((t,q)=>t+q.net*(q.h===6?2:1),0), us=side(c), them=side(R.rotate(c,7)), a=sum(us), b=sum(them), gap=a-b;
+  const line=(who,q)=>`${who}: ${ord(q.h)} sub lord ${q.csl} reaches ${R.list([...new Set([...q.j.give_star,...q.j.give_sub])])} in its favour and ${R.list([...new Set([...q.j.deny_star,...q.j.deny_sub])])} against.`;
+  const reasons=us.map(q=>line("Side asked about",q)).concat(them.map(q=>line("Other side (houses counted from the 7th)",q)));
+  reasons.push(`Totals, with the 6th counted twice: side asked about ${a}, other side ${b}. Retrogression is not weighed for a contest.`);
+  reasons.push("Tried on the two examples in the lesson, this agreed with one (an election) and not with the other (a match saved as a draw). The class warns against using it often, and it is not for betting.");
+  return {primary_cusp:6,csl:us[0].csl,promised:gap>0,outcome:gap>0?"Yes":gap<0?"No":"Unlikely",reasons,totals:[a,b],
+    answer:gap>0?"The side asked about is better supported":gap<0?"The other side is better supported":"Evenly balanced: no clear winner"};
+}
 function horaryEventsList() { return Object.keys(HORARY_EVENTS); }
 function horaryForEvent(c, label) {
   if (label === "Longevity (self)") {
@@ -10958,6 +10973,7 @@ function horaryForEvent(c, label) {
   const spec = HORARY_EVENTS[label];
   if (!spec) return { error: "Unknown question", available: horaryEventsList() };
   const cusp = spec[0], houses = spec[1], adverse = spec[2];
+  if (label === "Winning a match, election or contest") return Object.assign({ question: label, event_houses: houses, adverse }, contest(c));
   const rule = HORARY_RULES[label] || {};
   const give = rule.give || houses, tries = label === "New job / employment" || label === "Property sale"
     ? [cusp, label === "Property sale" ? 4 : 10] : [cusp];   // either of these cusps may carry the matter
@@ -12582,8 +12598,11 @@ const RENDER = {
     r += `</table><h3 style="font-size:13px;color:var(--muted);margin-top:16px">`
       + `Houses signified by each planet</h3>`
       + `<table><tr><th>Planet</th><th>Strongly</th><th>Weakly</th><th>Untenanted cusps</th><th>Acts for</th><th>Through its sub lord</th></tr>`;
+    const script = p => `${p} ${c.planets[p].house}` + (c.planets[p].owns.length ? ` (${c.planets[p].owns.join(", ")})` : "");
+    let lines = "";
     for (const n of KP.PLANETS) {
-      const q = KCLASS.readPlanet(c, n);
+      const q = KCLASS.readPlanet(c, n), sb = c.planets[q.sub_lord];
+      lines += `<tr><td><b>${script(n)}</b></td><td>${script(c.planets[n].star_lord)}</td><td>${script(q.sub_lord)}</td><td>${script(sb.star_lord)}</td></tr>`;
       r += `<tr><td><b>${mk(n)}</b></td><td><b>${KCLASS.list(q.star.strong)}</b></td><td>${KCLASS.list(q.star.weak)}</td>`
         + `<td>${q.untenanted_cusps.join(", ") || "-"}</td><td>${q.acts_for.join(", ") || "-"}</td>`
         + `<td>${q.sub_lord}: <b>${KCLASS.list(q.sub.strong)}</b>${q.sub.weak.length ? " (" + KCLASS.list(q.sub.weak) + ")" : ""}</td></tr>`;
@@ -12593,6 +12612,10 @@ const RENDER = {
       + `an untenanted planet gives strong results of what it signifies, and of every cusp it is sub lord of. `
       + `Strong: level A; B if nobody is in the planet's star; C if the house is empty; D if the house is empty and nobody is in the owner's star. `
       + `Rahu and Ketu act for a planet within 3\u00b020' and for their sign lord. The sub lord decides the quality of the result.</div>`;
+    r += `<h3 style="font-size:13px;color:var(--muted);margin-top:16px">KP script of each planet</h3>`
+      + `<table><tr><th>Planet</th><th>Star lord (the result)</th><th>Sub lord (its quality)</th><th>Star lord of the sub lord</th></tr>${lines}</table>`
+      + `<div class="note">After each name: the house it is in, then in brackets the houses it owns. Read the result in this order: the star lord's house, `
+      + `the planet's own house, the houses the star lord owns, the houses the planet owns. Judge the sub lord by its own star lord in the same way.</div>`;
     return r;
   },
   dasha: c => {

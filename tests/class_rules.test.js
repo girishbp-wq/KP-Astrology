@@ -183,6 +183,12 @@ test("birth time by the facts of life: opposite facts never hold together, and t
   const one = KBTR.rectifyByFacts(birth, 15, ["Has children"]), best = arr(one.spans)[0];
   assert.equal(best.agree, 1); assert.ok(one.share > 0 && one.share < 1);
 });
+test("a contest compares the two sides, and turning the chart swaps them", () => {
+  const Q = "Winning a match, election or contest", c = ask(248, [2024, 7, 21, 20, 0, 0], [28.61, 77.2]);
+  const a = KPredict.horaryForEvent(c, Q), b = KPredict.horaryForEvent(KCLASS.rotate(c, 7), Q);
+  assert.equal(a.answer, "The side asked about is better supported");
+  assert.deepEqual(arr(a.totals), arr(b.totals).reverse());
+});
 test("no reading breaks: every prediction, event and question on a natal and a horary chart", () => {
   const n = at([1990, 6, 15, 8, 30]), h = ask(100, [2024, 3, 3, 10, 0, 0]);
   for (const c of [n, h]) for (const r of [KPredict.marriage(c), KPredict.progeny(c), KPredict.progeny(c, 1, true), KPredict.profession(c), KPredict.health(c),
