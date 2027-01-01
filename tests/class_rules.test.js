@@ -212,6 +212,13 @@ test("in a horary question a mixed cusp sub lord is settled by its own sub lord;
   }
   assert.ok(seen > 5);
 });
+test("the 11th never stands against a wish, and the class transfer example (horary 164) is not refused", () => {
+  const c = ask(164, [2025, 7, 14, 18, 0, 0], [23.35, 85.33]);
+  assert.deepEqual([3, 11, 12].map(h => c.cusps[h - 1].sub_lord), ["Saturn", "Venus", "Moon"]);
+  assert.match(KPredict.horaryForEvent(c, "Job transfer").outcome, /^Yes/);
+  for (const q of ["Foreign travel", "Foreign job / abroad", "Job transfer", "Engagement", "Higher education"])
+    assert.ok(!arr(KPredict.horaryForEvent(c, q).deny).includes(11), q);
+});
 test("no reading breaks: every prediction, event and question on a natal and a horary chart", () => {
   const n = at([1990, 6, 15, 8, 30]), h = ask(100, [2024, 3, 3, 10, 0, 0]);
   for (const c of [n, h]) for (const r of [KPredict.marriage(c), KPredict.progeny(c), KPredict.progeny(c, 1, true), KPredict.profession(c), KPredict.health(c),

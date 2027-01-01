@@ -10907,7 +10907,8 @@ const HORARY_RULES={"Marriage":{deny:[1,4,6,10,12],give:[2,5,7,8,11]},"Love marr
   "Child birth":{deny:[1,4,10],noRetro:true},"Child birth (the husband asks)":{deny:[1,4,10],noRetro:true},"Pregnancy":{deny:[1,4,10],noRetro:true},"Second child":{deny:[1,4,10]},"Third child":{deny:[1,4,10]},
   "New job / employment":{deny:[1,5,9]},"Change of job":{deny:[4,8,12],give:[1,5,9,2,6,10]},"Promotion":{deny:[1,5,9,8,12]},"Business start":{deny:[1,5,9,12]},
   "Property purchase":{deny:[3,5,10]},"Vehicle purchase":{deny:[3,5,10]},"Property sale":{deny:[4,9,12],give:[3,5,10,11]},
-  "Loan / finance":{deny:[5,8,12]},"Recovery of money owed to you":{deny:[1,5,12]}};
+  "Loan / finance":{deny:[5,8,12]},"Recovery of money owed to you":{deny:[1,5,12]},
+  "Job transfer":{deny:[5,8],give:[3,10,11,12]}};   // the 11th is a transfer to the place wanted
 
 const HORARY_EVENTS = {
   "Longevity (self)": [1, [1, 3, 8], false],
@@ -10988,7 +10989,9 @@ function horaryForEvent(c, label) {
   if (!spec) return { error: "Unknown question", available: horaryEventsList() };
   const cusp = spec[0], houses = spec[1], adverse = spec[2];
   if (label === "Winning a match, election or contest") return Object.assign({ question: label, event_houses: houses, adverse }, contest(c));
-  const rule = HORARY_RULES[label] || {};
+  const rule = Object.assign({}, HORARY_RULES[label]);
+  // The 11th is the fulfilment of the wish: it never stands against something the person wants.
+  if (!rule.deny && !adverse) rule.deny = against(rule.give || houses).filter(h => h !== 11);
   const give = rule.give || houses, tries = label === "New job / employment" || label === "Property sale"
     ? [cusp, label === "Property sale" ? 4 : 10] : [cusp];   // either of these cusps may carry the matter
   const rank = { "Yes": 5, "Yes, with delay or obstacles": 4, "Yes, but only after a wait": 3, "Not now": 2.5, "Unlikely": 2, "No": 1 };
@@ -12609,8 +12612,14 @@ const RENDER = {
         + `<td>${cu.nakshatra}</td><td>${cu.star_lord}</td><td><b>${cu.sub_lord}</b></td>`
         + `<td>${cu.sub_sub_lord}</td></tr>`;
     });
-    return r + `</table><div class="note">CSL = Cuspal Sub Lord - the deciding `
+    r += `</table><div class="note">CSL = Cuspal Sub Lord - the deciding `
       + `factor for each house in KP.</div>`;
+    if (c.number) return r;
+    return r + `<h3 style="font-size:13px;color:var(--muted);margin-top:16px">What the sub lords of cusps 1 to 4 bring</h3>`
+      + `<div class="note">General tendencies only, and only if the birth time is right: two or three minutes can change a sub lord. No single cusp decides anything; `
+      + `read it with the whole chart. A result shows mainly in the periods of planets that signify that house.</div>`
+      + cuspReadings(c).map(q => `<div class="pred"><h3>Cusp ${q.cusp}: ${q.about}</h3><div class="small">Sub lord ${q.csl}, giving strongly ${q.houses.join(", ") || "no house"}</div>`
+        + (q.lines.length ? `<ul>${q.lines.map(l => `<li><b>${l.house}:</b> ${l.text}.</li>`).join("")}</ul>` : "") + `</div>`).join("");
   },
   sig: c => {
     const mk = p => p + KP.planetMarker(c, p);         // append ! or *
@@ -12772,6 +12781,71 @@ function answerShare(c, person, question, answer) {
   for (let i = 1; i <= 249; i++)
     if (KPredict.horaryForEvent(KCLASS.rotate(horaryChart(i, m.tz, m.lat, m.lon, "", dt), person), question).answer === answer) n++;
   return n;
+}
+// What the sub lords of cusps 1 to 4 bring, house by house (Rajiv ji's series on the cuspal sub lords): [when well placed, when not]
+const CUSP_TEXT = {
+  1: ["the person: health, nature and life as a whole", {
+    1: ["good resistance, confidence and drive; plans get carried out", ""],
+    2: ["savings, standing, good speech, closeness with the family", ""],
+    3: ["many short journeys, good communication, warm ties with brothers and sisters", ""],
+    4: ["education, home and property, closeness with the mother, peace at home", ""],
+    5: ["intelligence, children, advising, arts or sport; quick recovery from illness", ""],
+    6: ["service, competition and money through work", "health needs looking after in the periods of the 6th"],
+    7: ["attachment to the partner, partnership business, possible settling abroad", ""],
+    8: ["research, surgery, insurance or inheritance", "obstacles; take extra care on the road and with health"],
+    9: ["higher study, religion, teaching, long journeys, good ties with the father", ""],
+    10: ["name, career, recognition and useful contacts", ""],
+    11: ["wishes come true, gains from several sources, good friends", ""],
+    12: ["foreign lands, investment, export and import", "expenses run high; time away from home"] }],
+  2: ["money, savings, family and speech", {
+    1: ["money is earned fairly easily", "but savings stay smaller than the income, since the 1st is the 12th from the 2nd"],
+    2: ["savings grow; standing and family business; income through speaking", ""],
+    3: ["income from marketing, IT, writing, documents, travel, or work with brothers and sisters", ""],
+    4: ["income from property, vehicles, vastu or through the mother", ""],
+    5: ["income from astrology, arts, sport or advising", "it can hold money back, since the 5th is the 12th from the 6th; speculation needs care"],
+    6: ["steady income from service; one of the best links for money", ""],
+    7: ["income from a partner, partnership, retail or foreign trade", ""],
+    8: ["inheritance, insurance or sudden money", "money comes irregularly and does not build up in the bank"],
+    9: ["income through the father, teaching, law, religion or long journeys", ""],
+    10: ["income from profession, position and government links", ""],
+    11: ["income from many sources; savings grow", ""],
+    12: ["returns from investment, export and import, or hospital work", "money goes out in expenses"] }],
+  3: ["courage, effort, short journeys, brothers and sisters", {
+    1: ["bold, sees things through, close to younger brothers and sisters", ""],
+    2: ["income from travel, marketing or family business", ""],
+    3: ["strong communication, many short journeys, agency or advertising work", ""],
+    4: ["hard-working in study; work with property or transport", "home or posting changes often, since the 3rd is the 12th from the 4th"],
+    5: ["willing to take risks in investment; travel for study, sport or arts", ""],
+    6: ["works hard and gains by it; gain through brothers and sisters", "arms, shoulders and the right ear need care; possible friction with brothers and sisters"],
+    7: ["travel with the partner, good turnover in business", ""],
+    8: ["ready to take risks; insurance or research work", "take extra care on short journeys"],
+    9: ["higher study, long journeys, preaching or teaching, help to the father", ""],
+    10: ["rises by hard work; known for own effort", ""],
+    11: ["effort and luck work together; gain from travel and friends", ""],
+    12: ["work with neighbouring or foreign countries", "effort can be spent without return"] }],
+  4: ["home, property, vehicles, mother and schooling", {
+    1: ["good ties with the mother, own property, good schooling, peace at home", ""],
+    2: ["money from property, vehicles or vastu, or through the mother", ""],
+    3: ["much initiative in property or transport work; short journeys for it", ""],
+    4: ["everything of the 4th comes strongly: home, vehicle, education", ""],
+    5: ["very good results in education; property used for children or advising", "resistance to illness is a little lower"],
+    6: ["earnings or service connected with property, vehicles or education", "loans for the home; the chest needs care"],
+    7: ["work with the partner in property or transport; foreign links", ""],
+    8: ["inherited land or property; insurance work", "losses in property work are possible; drive with care; keep peace at home"],
+    9: ["higher education, good ties with both parents, religious use of the home", ""],
+    10: ["standing and recognition through property, education or vehicles", ""],
+    11: ["wishes for a home and vehicle are fulfilled; gain from them", ""],
+    12: ["foreign links, export and import", "expenses on the home; the chest needs care"] }]
+};
+// A house is well placed when its own cusp's sub lord gives more of the improving houses than of the 8th and 12th.
+function cuspReadings(c) {
+  const main = p => { const q = KCLASS.readPlanet(c, p); return [...new Set([...q.star.strong, ...q.untenanted_cusps])].sort((a, b) => a - b); };
+  const well = h => { const m = main(c.cusps[h - 1].sub_lord); return m.filter(x => [2, 3, 6, 10, 11].includes(x)).length >= m.filter(x => x === 8 || x === 12).length; };
+  return [1, 2, 3, 4].map(n => {
+    const csl = c.cusps[n - 1].sub_lord, houses = main(csl), [about, text] = CUSP_TEXT[n];
+    return { cusp: n, csl, about, houses, lines: houses.map(h => { const [good, care] = text[h], ok = well(h);
+      return { house: h, well: ok, text: ok || !care ? good + (care && ok ? " (" + care + ")" : "") : care + "; at its best, " + good }; }) };
+  });
 }
 function renderEvent() {
   const sel = document.getElementById("event"); if (!sel) return;
