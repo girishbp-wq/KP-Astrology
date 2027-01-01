@@ -65,7 +65,8 @@ The page weighs what each planet signifies as the lessons do, instead of pooling
 
 - **Strong and weak.** Level A is strong. B is strong if no planet is in the occupant's star, C if the
   house is empty, D if the house is empty and no planet is in the owner's star. A planet with no other
-  planet in its star (untenanted) also strongly gives every cusp it is sub lord of. Rahu and Ketu act for
+  planet in its star (untenanted) also strongly gives every cusp it is sub lord of; so do two planets
+  that have exchanged stars, if no third planet is in either star. Rahu and Ketu act for
   a planet within 3°20' and for their sign lord.
 - **The sub lord decides.** Each cusp is graded *promised*, *promised with delay or obstacles*,
   *doubtful* or *not promised*, and the page shows the houses for and against.
@@ -73,11 +74,20 @@ The page weighs what each planet signifies as the lessons do, instead of pooling
 - **Horary** is judged in steps: does the Moon reflect the question, is the sub lord retrograde or in the
   star of a retrograde planet, then the cusp, the 11th and the 1st. The Ruling Planets are those of the
   moment of the question. The ascendant is the **start** of the number's sub (it used to be the end).
+- **Retrogression counts in a question only.** The cusp's sub lord retrograde: wait. Its star lord retrograde:
+  not now. Both: no. The page gives the day the planet turns direct. A birth chart ignores retrogression.
+- **A question about a relative** turns the chart so that the relative's house becomes the 1st.
+- **Marriage** also reads the wish to marry from the 11th; a second marriage is read from the 2nd.
 - **Rectification and timing** rank by how well the lords follow the Ruling Planets in order of strength,
   each used once.
+- **Facts of life** (BTR): lists the times whose 7th, 5th and 4th cusps agree with marriage, children and a
+  house, with the share of the window that agrees. One fact alone fitted 30% to 70% of the day in a sample chart.
+- **Birth date not known** (BTR): the year by Jupiter, the month by the Sun and the date by the Moon, each in
+  signs and stars ruled by Ruling Planets. It gives candidates to check, not one certain date.
 - **When** tab: the dasa periods that fit an event, with the share of the searched time they cover. On 18
   dated events from the lessons the periods held 17, but about 14 would be expected by chance, so a
-  matching period is weak evidence by itself.
+  matching period is weak evidence by itself. A bhukti lord that both gives and denies ranks lower unless
+  it is a Ruling Planet. The likeliest day within a period was right in one of two lesson examples.
 
 `tests/class_rules.test.js` checks the page against the lessons' worked examples. The examples show that
 the page follows the lessons; they do not measure how often the rules come true.
