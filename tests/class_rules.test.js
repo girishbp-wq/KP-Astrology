@@ -173,6 +173,16 @@ test("in a question a lord under a retrograde planet gives nothing until it is f
   const birth = Object.assign({}, c, { moment: null });
   assert.ok(arr(KCLASS.periods(birth, o).ranked).length >= ranked.length);
 });
+test("birth time by the facts of life: opposite facts never hold together, and the spans cover the window", () => {
+  const birth = { y: 1985, mo: 8, d: 20, h: 14, mi: 30, s: 0, tz: 5.5, lat: 19.0761, lon: 72.8777 };
+  for (const [yes, no] of [["Has children", "Wanted children, none came"], ["Owns a house or land", "Tried, but never got a house"], ["Married once, and it lasted", "Never married"]]) {
+    const r = KBTR.rectifyByFacts(birth, 15, [yes, no]);
+    assert.equal(arr(r.spans).reduce((n, s) => n + s.steps, 0), 61);
+    assert.ok(arr(r.spans).every(s => s.agree <= 1)); assert.equal(r.share, 0);
+  }
+  const one = KBTR.rectifyByFacts(birth, 15, ["Has children"]), best = arr(one.spans)[0];
+  assert.equal(best.agree, 1); assert.ok(one.share > 0 && one.share < 1);
+});
 test("no reading breaks: every prediction, event and question on a natal and a horary chart", () => {
   const n = at([1990, 6, 15, 8, 30]), h = ask(100, [2024, 3, 3, 10, 0, 0]);
   for (const c of [n, h]) for (const r of [KPredict.marriage(c), KPredict.progeny(c), KPredict.progeny(c, 1, true), KPredict.profession(c), KPredict.health(c),

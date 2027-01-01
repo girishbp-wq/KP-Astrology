@@ -148,6 +148,12 @@ select#event{font-size:13px}
         </div>
         <button type="button" onclick="addBtrEvent()" style="background:var(--panel2);color:var(--ink);border:1px solid var(--line);width:100%;margin-top:6px;font-size:13px">+ Add event</button>
         <div id="bevList" class="small" style="margin-top:8px"></div>
+        <label>Facts of life (optional - checked against the cusps)</label>
+        <div class="row">
+          <div><select id="bfact_marriage" aria-label="Marriage"></select></div>
+          <div><select id="bfact_children" aria-label="Children"></select></div>
+          <div><select id="bfact_house" aria-label="House"></select></div>
+        </div>
         <div class="note">Ruling Planets are taken for the moment &amp; place of
         judgement (default: now, at the birth place). The correct time is where the
         Lagna's rasi / star / sub / sub-sub lords are Ruling Planets.</div>
@@ -11216,7 +11222,42 @@ function rectifyWithEvents(birth, judge, windowMinutes, events, stepSeconds, eve
     candidates: ranked, best: ranked[0] };
 }
 
-return { parseLat, parseLon, toDMS, ascendantChain, rulingPlanetSet, rectify,
+// ---- facts of life ----
+// The class also corrects a time without Ruling Planets: move it until the sub lord of the cusp agrees with what is already
+// known. `ok` reads one chart; the sub lord of a cusp stays the same for a few minutes, so the answer comes in spans.
+const MARRIED = [[2, 5, 7, 8, 11], [1, 4, 6, 10, 12]], CHILD = [[2, 5, 11], [1, 4, 10]], HOUSE = [[4, 11, 12], [3, 5, 10]];
+const DUAL = ["Gemini", "Virgo", "Sagittarius", "Pisces"];
+const twice = c => { const s = c.cusps[6].sub_lord, q = c.planets[s]; return s === "Mercury" || DUAL.includes(q.sign) || DUAL.includes(c.planets[q.star_lord].sign); };
+const grade = (c, h, m) => KCLASS.judgeCusp(c, h, m[0], m[1]).grade;
+const LIFE_FACTS = {
+  "Married once, and it lasted": { group: "marriage", cusp: 7, ok: c => grade(c, 7, MARRIED) >= 2 && c.cusps[6].sub_lord !== "Mercury" },
+  "A marriage ended, or married again": { group: "marriage", cusp: 7, ok: c => grade(c, 7, MARRIED) >= 1 && twice(c) },
+  "Never married": { group: "marriage", cusp: 7, ok: c => grade(c, 7, MARRIED) <= 1 },
+  "Has children": { group: "children", cusp: 5, ok: c => grade(c, 5, CHILD) >= 2 },
+  "Wanted children, none came": { group: "children", cusp: 5, ok: c => grade(c, 5, CHILD) <= 1 },
+  "Owns a house or land": { group: "house", cusp: 4, ok: c => grade(c, 4, HOUSE) >= 2 },
+  "Tried, but never got a house": { group: "house", cusp: 4, ok: c => grade(c, 4, HOUSE) <= 1 }
+};
+function rectifyByFacts(birth, windowMinutes, names) {
+  const step = windowMinutes <= 60 ? 30 : windowMinutes <= 360 ? 60 : 120, n = Math.round(windowMinutes * 60 / step);
+  const base = Date.UTC(birth.y, birth.mo - 1, birth.d, birth.h, birth.mi, birth.s || 0), spans = []; let cur = null, given = null;
+  for (let k = -n; k <= n; k++) {
+    const t = new Date(base + k * step * 1000);
+    const c = KP.buildChart({ year: t.getUTCFullYear(), month: t.getUTCMonth() + 1, day: t.getUTCDate(), hour: t.getUTCHours(), minute: t.getUTCMinutes(),
+      second: t.getUTCSeconds(), tz: birth.tz, lat: birth.lat, lon: birth.lon });
+    const checks = names.map(f => ({ fact: f, cusp: LIFE_FACTS[f].cusp, csl: c.cusps[LIFE_FACTS[f].cusp - 1].sub_lord, ok: LIFE_FACTS[f].ok(c) }));
+    const key = JSON.stringify([c.cusps[0].sign, checks]);
+    if (cur && cur.key === key) { cur.to = k * step; cur.steps++; }
+    else { cur = { key, from: k * step, to: k * step, steps: 1, asc_sign: c.cusps[0].sign, checks, agree: checks.filter(x => x.ok).length }; spans.push(cur); }
+    if (k === 0) given = cur;
+  }
+  const near = x => x.from <= 0 && x.to >= 0 ? 0 : Math.min(Math.abs(x.from), Math.abs(x.to)), clock = o => new Date(base + o * 1000).toISOString().slice(11, 19);
+  spans.forEach(x => { x.start = clock(x.from); x.end = clock(x.to); x.away = near(x); delete x.key; });
+  const all = spans.filter(x => x.agree === names.length), share = all.reduce((a, x) => a + x.steps, 0) / (2 * n + 1);
+  return { given, share, step, spans: spans.slice().sort((a, b) => b.agree - a.agree || a.away - b.away) };
+}
+
+return { parseLat, parseLon, toDMS, ascendantChain, rulingPlanetSet, rectify, LIFE_FACTS, rectifyByFacts,
   moonNakshatraSpans, findBirthDate, SCENARIO_WINDOWS, EVENT_CATALOG, rectifyWithEvents, fitOf };
 });
 </script>
@@ -11765,6 +11806,7 @@ refreshPlaceList();
 let BTR_EVENTS = [];
 (function initEventTypes() {
   const sel = document.getElementById("bevType");
+  fillFacts();
   Object.keys(KBTR.EVENT_CATALOG).forEach(k => {
     const o = document.createElement("option");
     o.value = k; o.textContent = k + " (" + KBTR.EVENT_CATALOG[k].join(",") + ")";
@@ -11778,6 +11820,24 @@ let BTR_EVENTS = [];
     hq.appendChild(o);
   });
 })();
+function fillFacts() {
+  ["marriage", "children", "house"].forEach(g => { document.getElementById("bfact_" + g).innerHTML = `<option value="">${g[0].toUpperCase() + g.slice(1)}: not given</option>`
+    + Object.keys(KBTR.LIFE_FACTS).filter(f => KBTR.LIFE_FACTS[f].group === g).map(f => `<option>${esc(f)}</option>`).join(""); });
+}
+// The table of times at which the cusps agree with the facts given, added under the Ruling Planet result.
+function factsTable(birth, win) {
+  const names = ["marriage", "children", "house"].map(g => gv("bfact_" + g)).filter(Boolean);
+  if (!names.length) return "";
+  const f = KBTR.rectifyByFacts(birth, win, names), pc = Math.round(100 * f.share), all = names.length;
+  let r = `<h3 style="font-size:13px;color:var(--muted);margin-top:14px">Times that agree with the facts of life</h3>`
+    + `<div class="note">The time given agrees with <b>${f.given.agree} of ${all}</b>. Times agreeing with all of them make up <b>${pc}%</b> of the window searched`
+    + (pc === 0 ? ": none fits every fact, so look at the nearest times below or widen the search." : pc > 40 ? ", so these facts alone narrow it only a little." : ".")
+    + ` Choose a time that fits here and also has a Lagna of Ruling Planets, then check it with dated events.</div>`
+    + `<table><tr><th>From</th><th>To</th><th>Ascendant</th>${names.map(n => `<th>${esc(n)}</th>`).join("")}</tr>`;
+  f.spans.slice(0, 12).forEach(x => { r += `<tr><td><b>${x.start}</b></td><td>${x.end}</td><td>${x.asc_sign}</td>`
+    + x.checks.map(q => `<td>${q.ok ? "agrees" : "does not"} (cusp ${q.cusp}: ${q.csl})</td>`).join("") + `</tr>`; });
+  return r + `</table>`;
+}
 function addBtrEvent() {
   const type = document.getElementById("bevType").value;
   const date = document.getElementById("bevDate").value;
@@ -12106,7 +12166,7 @@ function runBTR() {
   }
   r += `<div class="note">Match columns = rasi / star / sub / sub-sub lord is a `
     + `Ruling Planet. Corroborate the chosen time with known life events before `
-    + `finalising (per the KSK BTR write-up).</div>`;
+    + `finalising (per the KSK BTR write-up).</div>` + factsTable(birth, win);
   document.getElementById("tabs").innerHTML = "";
   document.getElementById("view").innerHTML = r;
 }
@@ -12223,7 +12283,7 @@ function runBTREvents(birth, judge, win) {
   });
   r += `</table><div class="note">Ranked by RP Lagna-chain match plus how well `
     + `each candidate's Dasa explains your events. The RP chain is primary; `
-    + `events confirm and refine, and become decisive over wider windows.</div>`;
+    + `events confirm and refine, and become decisive over wider windows.</div>` + factsTable(birth, win);
   document.getElementById("tabs").innerHTML = "";
   document.getElementById("view").innerHTML = r;
 }
