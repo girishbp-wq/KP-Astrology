@@ -10696,6 +10696,10 @@ function profession(c){ const WORK=[2,6,7,10,11];
   if(j.grade===0) reasons.push("The 10th sub lord touches none of 2, 6, 7, 10, 11: the class reads this as no settled work.");
   if(job)reasons.push("It reaches 6: service or a job."); if(biz)reasons.push("It reaches 7: business or dealing with the public.");
   if(job&&biz)reasons.push("Both 6 and 7 are reached, so a job and a business can run side by side.");
+  // job or business: the class compares the 6th and 7th cusps and takes the one better linked with the improving houses
+  const pull=h=>{ const k=R.judgeCusp(c,h,[2,3,6,10,11],[1,5,8,9,12]); return {csl:k.csl,net:k.g1+k.g2-k.d1-k.d2}; }, six=pull(6), seven=pull(7);
+  const lean=six.net===seven.net?"":six.net>seven.net?"a job":"a business";
+  if(j.grade>0) reasons.push(`Job or business: the 6th sub lord ${six.csl} and the 7th sub lord ${seven.csl} are ${lean?`compared for links with 2, 3, 6, 10, 11; ${lean} is better supported`:"equally linked with 2, 3, 6, 10, 11, so neither is clearly better"}.`);
   if(self)reasons.push("It reaches 3 or 5: self-employment or a creative or advisory line.");
   if(firmly(j,5)||firmly(j,9)) reasons.push("House 5 or 9 is strong too: changes of job are likely.");
   const hints=both(j).filter(h=>firmly(j,h)&&PROF[h]).map(h=>`H${h}: ${PROF[h]}`);
@@ -10745,7 +10749,10 @@ function longevity(c){ const asc=c.cusps[0].sign; const s=csl(c,1); const S=sig(
     let held=0;
     for(const h of [1,3,8]){ const j=R.judgeCusp(c,h,hold,bad);
       reasons.push(`${h}${h===1?"st":h===3?"rd":"th"} sub lord ${j.csl}: life-giving ${R.list([...j.give_star,...j.give_sub])}; maraka or badhaka ${R.list([...j.deny_star,...j.deny_sub])} - ${j.grade>=2?"protected":"not protected"}.`); if(j.grade>=2) held++; }
-    if(span==="Short longevity") span=held>=2?"Up to middle age or beyond":"Not well protected - check the birth time first"; }
+    // the class counts 5, 9 and 11 as life-giving too, unless the house is the badhaka
+    const more=[5,9,11].filter(h=>h!==bh&&S.has(h));
+    if(more.length) reasons.push(`It also reaches ${more.join(", ")}, which the class counts as life-giving for this Ascendant.`);
+    if(span==="Short longevity") span=held>=2||more.length?"Up to middle age or beyond":"Not well protected - check the birth time first"; }
   reasons.push("CAUTION: predict longevity only with accurate TOB; answer tactfully.");
   return {topic:"Longevity",csl:s,assessment:span,badhak:bh,reasons};
 }
@@ -12505,6 +12512,7 @@ function renderWhen() {
   const names = rps.filter(x => !x.rejected && !x.reserve).map(x => x.planet);
   const j = KCLASS.judgeCusp(CHART, cusp, give, deny), p = KCLASS.periods(CHART, { give, deny, need, from, to, rps: names });
   const fine = KCLASS.days(CHART, { give, deny, need, from, to, rps: names });
+  const slow = x => x.lords.includes("Moon") && x.lords.includes("Saturn");
   const bestDay = x => { const q = fine.ranked.find(y => y.lords.slice(0, 3).join() === x.lords.join() && y.start >= x.start && y.start < x.end);
     return q ? `${dayText(q.start)} (${q.lords[3]} / ${q.lords[4]})` : "-"; };
   const days = p.ranked.reduce((n, x) => n + (x.end - x.start), 0), share = Math.round(100 * days / (to - from));
@@ -12516,7 +12524,8 @@ function renderWhen() {
     + `The list puts first the periods whose lords give the houses most clearly and are Ruling Planets.</div>`;
   r += `<table><tr><th>Dasa / Bhukti / Antara</th><th>From</th><th>To</th><th>Houses covered</th><th>Ruling</th><th>Likeliest day in it</th></tr>`
     + p.ranked.slice(0, 12).map(x => `<tr><td><b>${x.lords.join(" / ")}</b></td><td>${dayText(x.start)}</td><td>${dayText(x.end)}</td>`
-      + `<td>${x.covered.join(", ")}</td><td>${x.ruling} of 3${x.unsure ? " *" : ""}</td><td>${bestDay(x)}</td></tr>`).join("") + `</table>`
+      + `<td>${x.covered.join(", ")}</td><td>${x.ruling} of 3${x.unsure ? " *" : ""}${slow(x) ? " +" : ""}</td><td>${bestDay(x)}</td></tr>`).join("") + `</table>`
+    + (p.ranked.slice(0, 12).some(slow) ? `<div class="note">+ Moon and Saturn run together here. The class expects delay then, not denial.</div>` : "")
     + (p.ranked.slice(0, 12).some(x => x.unsure) ? `<div class="note">* The bhukti lord both gives and denies the event and is not a Ruling Planet, so the class would pass it over unless nothing better is found.</div>` : "")
     + `<div class="note">The day is where the two finer lords are the strongest Ruling Planets that can give the event. It helps only once the right period is known: `
     + `tried on two questions from the lessons, it found the day in one and missed it in the other.</div>`;
