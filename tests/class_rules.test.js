@@ -155,14 +155,23 @@ test("the day a retrograde planet turns direct", () => {
     assert.equal(KP.turnsDirect(p, +new Date(from)).toISOString().slice(0, 10), day);
 });
 test("retrogression in a question: one planet held back is a wait or 'not now', both is no; a birth chart ignores it", () => {
-  const c = ask(165, [2004, 4, 24, 10, 56, 43], PORT_BLAIR), s = c.cusps[6].sub_lord, star = c.planets[s].star_lord;
-  const give = [2, 5, 7, 8, 11], deny = [1, 4, 6, 10, 12], set = (a, b) => { c.planets[s].retrograde = a; c.planets[star].retrograde = b; return KCLASS.horary(c, 7, give, deny).outcome; };
-  assert.notEqual(star, s);
-  assert.match(set(false, false), /^Yes/); assert.equal(set(true, false), "Yes, but only after a wait");
-  assert.equal(set(false, true), "Not now"); assert.equal(set(true, true), "No");
-  const span = { give, deny, need: [7], from: new Date("2004-04-24"), to: new Date("2005-04-24") };
-  const held = arr(KCLASS.periods(c, span).ranked).filter(q => q.lords[1] === s || q.lords[2] === s);
-  held.forEach(q => assert.ok(q.start >= KCLASS.freeFrom(c, s)));
+  const give = [2, 5, 7, 8, 11], deny = [1, 4, 6, 10, 12], nodes = ["Rahu", "Ketu"], now = [2004, 4, 24, 10, 56, 43];
+  // the first number whose 7th sub lord and its star lord are two planets, neither a node, and which promises marriage
+  const clear = c => { const s = c.cusps[6].sub_lord, star = c.planets[s].star_lord; c.planets[s].retrograde = c.planets[star].retrograde = false; return s !== star && !nodes.includes(s) && !nodes.includes(star) && /^Yes/.test(KCLASS.horary(c, 7, give, deny).outcome); };
+  let n = 1; while (!clear(ask(n, now, PORT_BLAIR))) n++;
+  const c = ask(n, now, PORT_BLAIR), s = c.cusps[6].sub_lord, star = c.planets[s].star_lord;
+  const set = (a, b) => { c.planets[s].retrograde = a; c.planets[star].retrograde = b; return KCLASS.horary(c, 7, give, deny).outcome; };
+  assert.match(set(false, false), /^Yes/); assert.equal(KCLASS.freeFrom(c, s), null);
+  assert.equal(set(false, true), "Not now"); assert.equal(set(true, true), "No"); assert.equal(set(true, false), "Yes, but only after a wait");
+});
+test("in a question a lord under a retrograde planet gives nothing until it is free", () => {
+  const c = ask(165, [2004, 4, 24, 10, 56, 43], PORT_BLAIR), held = ["Sun", "Moon", "Mars", "Mercury", "Venus", "Saturn", "Rahu", "Ketu", "Jupiter"].filter(p => KCLASS.freeFrom(c, p));
+  assert.ok(held.length > 0);
+  const o = { give: [2, 5, 7, 8, 11], deny: [1, 4, 6, 10, 12], need: [7], from: new Date("2004-04-24"), to: new Date("2005-04-24") };
+  const ranked = arr(KCLASS.periods(c, o).ranked);
+  ranked.forEach(q => [q.lords[1], q.lords[2]].filter(p => held.includes(p)).forEach(p => assert.ok(q.start >= KCLASS.freeFrom(c, p), q.lords.join())));
+  const birth = Object.assign({}, c, { moment: null });
+  assert.ok(arr(KCLASS.periods(birth, o).ranked).length >= ranked.length);
 });
 test("no reading breaks: every prediction, event and question on a natal and a horary chart", () => {
   const n = at([1990, 6, 15, 8, 30]), h = ask(100, [2024, 3, 3, 10, 0, 0]);
