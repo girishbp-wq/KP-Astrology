@@ -10905,7 +10905,7 @@ const HORARY_RULES={"Marriage":{deny:[1,4,6,10,12],give:[2,5,7,8,11]},"Love marr
   "Child birth":{deny:[1,4,10],noRetro:true},"Child birth (the husband asks)":{deny:[1,4,10],noRetro:true},"Pregnancy":{deny:[1,4,10],noRetro:true},"Second child":{deny:[1,4,10]},"Third child":{deny:[1,4,10]},
   "New job / employment":{deny:[1,5,9]},"Change of job":{deny:[4,8,12],give:[1,5,9,2,6,10]},"Promotion":{deny:[1,5,9,8,12]},"Business start":{deny:[1,5,9,12]},
   "Property purchase":{deny:[3,5,10]},"Vehicle purchase":{deny:[3,5,10]},"Property sale":{deny:[4,9,12],give:[3,5,10,11]},
-  "Loan / finance":{deny:[5,8,12]}};
+  "Loan / finance":{deny:[5,8,12]},"Recovery of money owed to you":{deny:[1,5,12]}};
 
 const HORARY_EVENTS = {
   "Longevity (self)": [1, [1, 3, 8], false],
@@ -10944,6 +10944,7 @@ const HORARY_EVENTS = {
   "Foreign travel": [12, [3, 9, 12], false],
   "Passport / visa": [3, [9, 11, 12], false],
   "Success in litigation": [6, [1, 6, 11], false],
+  "Recovery of money owed to you": [6, [2, 6, 10, 11], false],
   "Recovery of lost article": [2, [2, 6, 11], false],
   "Winning in love": [11, [5, 7, 11], false],
   "Inheritance": [8, [2, 6, 11], false],
@@ -10963,6 +10964,17 @@ function contest(c){
     answer:gap>0?"The side asked about is better supported":gap<0?"The other side is better supported":"Evenly balanced: no clear winner"};
 }
 function horaryEventsList() { return Object.keys(HORARY_EVENTS); }
+// Money owed: the 6th is the other side's loss (12th from the 7th). If its sub lord gives the 6th, money comes back even when
+// the 1st, 5th or 12th are there too, but then not all of it. Applied only when the 11th sub lord itself gives the 11th.
+function moneyOwed(c, res) {
+  const q = R.readPlanet(c, res.csl), all = [...q.star.strong, ...q.untenanted_cusps, ...q.sub.strong];
+  const e = R.readPlanet(c, c.cusps[10].sub_lord), wish = e.star.strong.includes(11) || e.untenanted_cusps.includes(11);
+  const loss = [1, 5, 12].filter(h => all.includes(h)), six = q.star.strong.includes(6) || q.untenanted_cusps.includes(6);
+  if (res.outcome === "Unlikely" && six && wish) { res.outcome = "Yes, with delay or obstacles"; res.promised = true; }
+  if (/^Yes/.test(res.outcome) && loss.length) res.reasons.push(`${res.csl} also gives ${R.list(loss)}: expect part of the money, not all of it.`);
+  if (/^Yes/.test(res.outcome) && res.csl === "Saturn") res.reasons.push("Saturn is the sub lord: it comes slowly and needs steady effort.");
+  if (/^Yes/.test(res.outcome) && res.csl === "Mercury") res.reasons.push("Mercury is the sub lord: it tends to come in instalments.");
+}
 function horaryForEvent(c, label) {
   if (label === "Longevity (self)") {
     const lon = longevity(c);
@@ -10979,6 +10991,7 @@ function horaryForEvent(c, label) {
     ? [cusp, label === "Property sale" ? 4 : 10] : [cusp];   // either of these cusps may carry the matter
   const rank = { "Yes": 5, "Yes, with delay or obstacles": 4, "Yes, but only after a wait": 3, "Not now": 2.5, "Unlikely": 2, "No": 1 };
   const res = tries.map(h => horary(c, h, give, rule)).sort((a, b) => rank[b.outcome] - rank[a.outcome])[0];
+  if (label === "Recovery of money owed to you") moneyOwed(c, res);
   res.question = label; res.event_houses = give; res.adverse = adverse;
   res.answer = adverse ? { "Yes": "Yes - the event is indicated", "No": "No - not indicated", "Unlikely": "Unlikely - not clearly indicated", "Not now": "Not now - held back at present" }[res.outcome]
     || "Possible - indicated, but not clearly" : res.outcome;
@@ -12716,11 +12729,13 @@ const RENDER = {
   },
   horary: c => {
     const j = KPredict.horaryForEvent(KCLASS.rotate(c, CTX.person), CTX.question);
+    const same = answerShare(c, CTX.person, CTX.question, j.answer);
     const cls = /^Yes$|^Yes - |Long \/ full|^Full/i.test(j.answer) ? "good"
       : /^No|Short longevity/i.test(j.answer) ? "bad" : "mid";
     return `<div class="pred"><h3>Q: ${esc(CTX.question)} &middot; Horary #${CTX.num}</h3>`
       + (CTX.person > 1 ? `<div class="note">About ${esc(CTX.about)}: house ${CTX.person} of the number's chart is read as the 1st. The houses below are counted from there.</div>` : "")
       + `<div class="v"><span class="pill ${cls}">${esc(j.answer)}</span></div>`
+      + (same ? `<div class="note">How common is this answer? Asked at the same moment, ${same} of the 249 numbers give it${same > 124 ? ", so by itself it says little. Weigh the reasons below and the periods" : ""}.</div>` : "")
       + `<div class="kv"><span>Primary cusp judged</span><b>${j.primary_cusp}</b></div>`
       + `<div class="kv"><span>Fructification houses</span><b>${j.event_houses.join(", ")}</b></div>`
       + `<ul>${j.reasons.map(x => "<li>" + esc(x) + "</li>").join("")}</ul>`
@@ -12731,6 +12746,15 @@ const RENDER = {
       + `</div>` + feedbackPanel(CTX.question);
   }
 };
+// How many of the 249 numbers give the same answer at the same moment and place
+function answerShare(c, person, question, answer) {
+  const m = c.moment, w = m && m.when; if (!w) return 0;
+  const dt = { y: w.year, mo: w.month, d: w.day, h: w.hour, mi: w.minute, s: w.second || 0 };
+  let n = 0;
+  for (let i = 1; i <= 249; i++)
+    if (KPredict.horaryForEvent(KCLASS.rotate(horaryChart(i, m.tz, m.lat, m.lon, "", dt), person), question).answer === answer) n++;
+  return n;
+}
 function renderEvent() {
   const sel = document.getElementById("event"); if (!sel) return;
   const j = KPredict.analyseEvent(CHART, sel.value);

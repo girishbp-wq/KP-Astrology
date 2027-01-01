@@ -189,6 +189,12 @@ test("a contest compares the two sides, and turning the chart swaps them", () =>
   assert.equal(a.answer, "The side asked about is better supported");
   assert.deepEqual(arr(a.totals), arr(b.totals).reverse());
 });
+test("money owed: an untenanted 6th sub lord brings part of it back (class example, horary 211)", () => {
+  const r = KPredict.horaryForEvent(ask(211, [2025, 6, 24, 21, 55, 0], [22.57, 88.36]), "Recovery of money owed to you");
+  assert.equal(r.csl, "Saturn");
+  assert.equal(r.outcome, "Yes, with delay or obstacles");
+  assert.ok(r.reasons.some(t => /part of the money/.test(t)) && r.reasons.some(t => /slowly/.test(t)));
+});
 test("no reading breaks: every prediction, event and question on a natal and a horary chart", () => {
   const n = at([1990, 6, 15, 8, 30]), h = ask(100, [2024, 3, 3, 10, 0, 0]);
   for (const c of [n, h]) for (const r of [KPredict.marriage(c), KPredict.progeny(c), KPredict.progeny(c, 1, true), KPredict.profession(c), KPredict.health(c),
