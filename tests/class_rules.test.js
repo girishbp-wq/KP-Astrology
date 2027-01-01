@@ -195,6 +195,13 @@ test("money owed: an untenanted 6th sub lord brings part of it back (class examp
   assert.equal(r.outcome, "Yes, with delay or obstacles");
   assert.ok(r.reasons.some(t => /part of the money/.test(t)) && r.reasons.some(t => /slowly/.test(t)));
 });
+test("an event due the same day is timed by the Lagna alone (class example: a guest due at about 14:20)", () => {
+  const day = { y: 2020, mo: 8, d: 29 }, place = { tz: 5.5, lat: 23.35, lon: 85.33 };
+  const r = KTIME.predictEvent(Object.assign({ judge: Object.assign({ h: 12, mi: 6, s: 18 }, day, place), start: day, end: day, maxCandidates: 200 }, place));
+  assert.equal(r.same_day, true);
+  assert.ok(r.candidates.every(c => c.from >= "2020-08-29 12:06"));
+  assert.ok(r.candidates.some(c => c.lagna_sign === "Sagittarius" && c.lagna_star === "Ketu" && c.lagna_sub === "Saturn" && /14:(1|2)/.test(c.from)));
+});
 test("no reading breaks: every prediction, event and question on a natal and a horary chart", () => {
   const n = at([1990, 6, 15, 8, 30]), h = ask(100, [2024, 3, 3, 10, 0, 0]);
   for (const c of [n, h]) for (const r of [KPredict.marriage(c), KPredict.progeny(c), KPredict.progeny(c, 1, true), KPredict.profession(c), KPredict.health(c),

@@ -11371,24 +11371,30 @@ function predictEvent(opts) {
   // opts: {judge:{y,mo,d,h,mi,tz,lat,lon}, tz,lat,lon, start:{y,mo,d}, end:{y,mo,d},
   //        eventHouses, natal (KP chart) , moonStrict, maxCandidates}
   const rp = KBTR.rulingPlanetSet(opts.judge);
+  if (opts.withReserve) rp.set = new Set(rp.list.filter(r => !r.rejected).map(r => r.planet));
   const tz = opts.tz, lat = opts.lat, lon = opts.lon;
-  const startMs = localMs(opts.start.y, opts.start.mo, opts.start.d, 0, 0, 0, tz);
+  let startMs = localMs(opts.start.y, opts.start.mo, opts.start.d, 0, 0, 0, tz);
   const endMs = localMs(opts.end.y, opts.end.mo, opts.end.d, 23, 59, 0, tz);
-  const mws = moonTransitWindows(startMs, endMs, tz, lat, lon, rp.set,
-    !!opts.moonStrict);
+  // Something due within one day: the Moon hardly moves, so only the Lagna is followed, from the moment of asking,
+  // and all four of its lords must be ruling planets.
+  const oneDay = endMs - startMs < 86400000, j = opts.judge;
+  const asked = localMs(j.y, j.mo, j.d, j.h, j.mi, j.s || 0, tz);
+  if (oneDay && asked > startMs && asked < endMs) startMs = asked;
+  const mws = oneDay ? [{ start: startMs, end: endMs, chain: null }]
+    : moonTransitWindows(startMs, endMs, tz, lat, lon, rp.set, !!opts.moonStrict);
   const maxC = opts.maxCandidates || 40;
   const cands = [];
   for (const mw of mws) {
-    const lws = lagnaTransitWindows(mw.start, mw.end, tz, lat, lon, rp.set, false);
+    const lws = lagnaTransitWindows(mw.start, mw.end, tz, lat, lon, rp.set, oneDay, oneDay ? 20 : 60);
+    const mc = mw.chain || {};
     for (const lw of lws) {
       const c = {
         date: fmt(lw.start, tz).slice(0, 10),
         from: fmt(lw.start, tz, true), to: fmt(lw.end, tz, true),
-        moon_sign: mw.chain.sign, moon_star: mw.chain.star_lord,
-        moon_sub: mw.chain.sub_lord,
+        moon_sign: mc.sign, moon_star: mc.star_lord, moon_sub: mc.sub_lord, lagna_star: lw.chain.star_lord,
         lagna_sign: lw.chain.sign, lagna_lord: lw.chain.sign_lord,
         lagna_sub: lw.chain.sub_lord, lagna_subsub: lw.chain.sub_sub_lord,
-        fit: +((KBTR.fitOf(rp, mw.chain) + KBTR.fitOf(rp, lw.chain)) / 2).toFixed(3)
+        fit: +(oneDay ? KBTR.fitOf(rp, lw.chain) : (KBTR.fitOf(rp, mw.chain) + KBTR.fitOf(rp, lw.chain)) / 2).toFixed(3)
       };
       if (opts.natal && opts.eventHouses) {
         const mid = lw.start + (lw.end - lw.start) / 2;
@@ -11399,12 +11405,17 @@ function predictEvent(opts) {
       cands.push(c);
     }
   }
+  // too few ruling planets to give any time: the class then lets the reserve ones in
+  if (!cands.length && !opts.withReserve && rp.list.some(r => r.reserve && !r.rejected))
+    return predictEvent(Object.assign({}, opts, { withReserve: true }));
   // best fit to the ruling planets first, over the whole search, then only as many as asked for
   cands.sort((a, b) => (b.dasha_favorable === true) - (a.dasha_favorable === true) || b.fit - a.fit || (a.from < b.from ? -1 : 1));
   cands.length = Math.min(cands.length, maxC);
+  if (oneDay) cands.sort((a, b) => a.from < b.from ? -1 : 1);      // within a day: in the order they come
   return {
     ruling_planets: rp.list, rp_set: [...rp.set].sort(),
-    moon_windows: mws.map(w => ({ from: fmt(w.start, tz), to: fmt(w.end, tz),
+    same_day: oneDay, with_reserve: !!opts.withReserve,
+    moon_windows: (oneDay ? [] : mws).map(w => ({ from: fmt(w.start, tz), to: fmt(w.end, tz),
       moon_sign: w.chain.sign, moon_star: w.chain.star_lord,
       moon_sub: w.chain.sub_lord, fit: KBTR.fitOf(rp, w.chain) })),
     candidates: cands
@@ -12253,7 +12264,7 @@ function runTiming() {
     `<div class="kv"><span>Event houses</span><b>${eh.join(", ")}</b></div>`
     + `<div class="kv"><span>Search</span><b>${gv("tstart")} to ${gv("tend")}</b></div>`
     + `<div class="kv"><span>Active RPs</span><b>${res.rp_set.join(", ")}</b></div>`
-    + `<div class="kv"><span>Date windows</span><b>${res.moon_windows.length}</b></div>`
+    + (res.same_day ? "" : `<div class="kv"><span>Date windows</span><b>${res.moon_windows.length}</b></div>`)
     + `<div class="kv"><span>Time windows</span><b>${res.candidates.length}</b></div>`;
   let r = `<div class="note">Ruling Planets (judgement): <b>${res.rp_set.join(", ")}</b>. `
     + `Moon transit fixes the date; Lagna transit fixes the time - both must run `
@@ -12262,27 +12273,32 @@ function runTiming() {
   if (sat && (sat.times > 1 || res.ruling_planets[0] === sat)) r += `<div class="note">Saturn is a leading Ruling Planet here: expect a delay.</div>`;
   const held = res.ruling_planets.filter(x => x.waits && !x.rejected).map(x => x.planet);
   if (held.length) r += `<div class="note">Retrograde now: ${held.join(", ")}. In a horary matter such a planet gives its result only after it turns direct; for something due the same day this does not matter.</div>`;
-  r += `<h3 style="font-size:13px;color:var(--muted)">Candidate DATES (Moon transit)</h3>`
+  if (res.with_reserve) r += `<div class="note">The main Ruling Planets alone gave no time, so the reserve ones (Ascendant sub lord, Moon sub lord, or a planet joined with a Ruling Planet) are used too. Treat these times as weaker.</div>`;
+  if (!res.candidates.length && !res.same_day) r += `<div class="note"><b>No time in these dates fits the Ruling Planets.</b> Try a longer search.</div>`;
+  if (res.same_day) r += `<div class="note">One day only, so the Moon is left out and the Lagna alone is followed${ps.join() === [J.y, J.mo, J.d].join() ? ", from the moment of asking" : ""}. `
+    + `Use common sense: skip any time that is too early for the distance to be covered. Ask only when it really matters; the class says a question asked as a test does not work.${res.candidates.length > 9 ? ` ${res.candidates.length} times fit here, so the rule narrows the day but does not single out one time.` : ""}`
+    + `${res.candidates.length ? "" : " <b>No time on this day has all four Lagna lords among the Ruling Planets.</b>"}</div>`;
+  else r += `<h3 style="font-size:13px;color:var(--muted)">Candidate DATES (Moon transit)</h3>`
     + `<table><tr><th>From</th><th>To</th><th>Moon sign</th><th>Star</th><th>Sub</th><th>Fit</th></tr>`;
   res.moon_windows.forEach(w => {
     r += `<tr><td>${w.from}</td><td>${w.to}</td><td>${w.moon_sign}</td>`
       + `<td>${w.moon_star}</td><td>${w.moon_sub}</td><td>${Math.round(w.fit * 100)}%</td></tr>`;
   });
-  r += `</table>`;
+  if (!res.same_day) r += `</table>`;
   const dash = res.candidates.length && res.candidates[0].dasha;
   r += `<h3 style="font-size:13px;color:var(--muted);margin-top:14px">`
     + `Precise TIME windows (Lagna transit)</h3><table><tr><th>Date</th>`
-    + `<th>From-To</th><th>Lagna</th><th>Lord</th><th>Sub</th><th>SubSub</th><th>Fit</th>`
+    + `<th>From-To</th><th>Lagna</th><th>Lord</th><th>Star</th><th>Sub</th><th>SubSub</th><th>Fit</th>`
     + (dash ? `<th>Dasa</th>` : ``) + `</tr>`;
   res.candidates.forEach(c => {
     r += `<tr><td>${c.date}</td><td>${c.from.slice(11)}-${c.to.slice(11)}</td>`
-      + `<td>${c.lagna_sign}</td><td>${c.lagna_lord}</td><td>${c.lagna_sub}</td>`
+      + `<td>${c.lagna_sign}</td><td>${c.lagna_lord}</td><td>${c.lagna_star}</td><td>${c.lagna_sub}</td>`
       + `<td>${c.lagna_subsub}</td><td>${Math.round(c.fit * 100)}%</td>`
       + (dash ? `<td class="${c.dasha_favorable ? "" : "small"}">${c.dasha}`
         + `${c.dasha_favorable ? "" : " (weak)"}</td>` : ``) + `</tr>`;
   });
   r += `</table><div class="note">Only the Ruling Planets at the judgement moment `
-    + `are used (per the day-to-day-events rule). Fit = how closely the lords follow the Ruling Planets in order of strength, each used once; best first. If birth details were given, the `
+    + `are used (per the day-to-day-events rule). Fit = how closely the lords follow the Ruling Planets in order of strength, each used once; ${res.same_day ? "earliest first" : "best first"}. If birth details were given, the `
     + `Dasa column shows whether the running periods also signify the event.</div>`;
   document.getElementById("tabs").innerHTML = "";
   document.getElementById("view").innerHTML = r;
