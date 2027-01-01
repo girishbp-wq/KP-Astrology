@@ -10347,8 +10347,12 @@ const list = it => nums(it).join(", ") || "none";
 // ---- what a planet signifies, and how strongly ----
 // strong: level A; B if nobody is in the planet's star, or it is in its own; C if the house is empty; D if the house is
 // empty and nobody is in the owner's star. Anything else at B, C or D still counts, weakly.
-const alone = (c, p) => !P.some(q => q !== p && c.planets[q].star_lord === p);   // no other planet in its star
-const freeHand = (c, p) => alone(c, p) || KP.isSelfStar(c, p);
+// Untenanted, as the class defines it: nobody in the planet's star; or it is in its own star; or it has exchanged stars with
+// another planet. If some other planet is in its star as well, the class is not consistent: the lesson counts the planet in,
+// but in its worked chart of a life without marriage or work it is left out. The page follows the worked chart and says so.
+const swapped = (c, p) => { const s = c.planets[p].star_lord; return s !== p && c.planets[s].star_lord === p ? s : null; };
+const alone = (c, p) => !P.some(q => q !== p && q !== swapped(c, p) && c.planets[q].star_lord === p);
+const freeHand = (c, p) => alone(c, p) || KP.isSelfStar(c, p) || !!swapped(c, p);
 const isEmpty = (c, h) => !P.some(p => c.planets[p].house === h);
 function starLevel(c, p) {
   const me = c.planets[p], sl = c.planets[me.star_lord], out = [];
@@ -10390,8 +10394,9 @@ const tidy = ev => {
 function readPlanet(c, p) {
   const sub = c.planets[p].sub_lord;
   return { planet: p, sub_lord: sub, star: tidy(ownLevel(c, p)), sub: tidy(ownLevel(c, sub)),
-    untenanted: alone(c, p), self_star: KP.isSelfStar(c, p),
+    untenanted: alone(c, p), self_star: KP.isSelfStar(c, p), swapped: swapped(c, p),
     untenanted_cusps: alone(c, p) ? c.cusps.filter(q => q.sub_lord === p).map(q => q.house) : [],
+    open_cusps: !alone(c, p) && (KP.isSelfStar(c, p) || swapped(c, p)) ? c.cusps.filter(q => q.sub_lord === p).map(q => q.house) : [],
     acts_for: isNode(p) ? agentsOf(c, p) : [] };
 }
 
@@ -10416,7 +10421,8 @@ const GRADE = ["Not promised", "Doubtful - the denying houses are stronger", "Pr
 function explain(w, give, deny) {
   const r = w.read, out = [];
   out.push(`${w.planet} signifies strongly ${list(r.star.strong)}` + (r.star.weak.length ? `; weakly ${list(r.star.weak)}` : "") + ".");
-  if (r.untenanted_cusps.length) out.push(`${w.planet} has no other planet in its star (untenanted), so it strongly gives the cusps it is sub lord of: ${list(r.untenanted_cusps)}.`);
+  if (r.untenanted_cusps.length) out.push(`${w.planet} ${r.swapped ? `has exchanged stars with ${r.swapped} and counts as untenanted` : "has no other planet in its star (untenanted)"}, so it strongly gives the cusps it is sub lord of: ${list(r.untenanted_cusps)}.`);
+  if (r.open_cusps.length) out.push(`${w.planet} ${r.self_star ? "is in its own star" : "has exchanged stars with " + r.swapped}, but other planets are in its star too. Some count it as untenanted, which would add ${list(r.open_cusps)}; that is not counted here.`);
   if (r.acts_for.length) out.push(`${w.planet} acts for ${r.acts_for.join(" and ")} and also gives what ${r.acts_for.length > 1 ? "they give" : "that planet gives"}.`);
   else if (r.star.evidence.some(e => e.level === "N")) out.push(`${w.planet} is in the star of a node, so it also gives that node's results.`);
   out.push(`Its sub lord ${r.sub_lord} signifies strongly ${list(r.sub.strong)}` + (r.sub.weak.length ? `; weakly ${list(r.sub.weak)}` : "") + ".");

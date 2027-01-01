@@ -47,8 +47,15 @@ test("untenanted planets strongly give the cusps they are sub lord of", () => {
 });
 test("a planet in its own star with another planet there too is not untenanted", () => {
   const s = KCLASS.readPlanet(B, "Saturn");
-  assert.equal(s.untenanted, false); assert.deepEqual(arr(s.untenanted_cusps), []);
+  assert.equal(s.untenanted, false); assert.deepEqual(arr(s.untenanted_cusps), []); assert.ok(arr(s.open_cusps).includes(7));
   assert.deepEqual(arr(s.star.all), [3, 4, 12]);
+});
+test("two planets that exchange stars both count as untenanted", () => {
+  const c = chartOf(["Ari 2-0-0", "Tau 25-0-0", "Tau 12-0-0", "Ari 3-0-0", "Ari 4-0-0", "Ari 5-0-0", "Ari 6-0-0", "Can 1-0-0", "Cap 1-0-0"],
+    ["Leo 0-0-0", "Vir 0-0-0", "Lib 0-0-0", "Sco 0-0-0", "Sag 0-0-0", "Cap 0-0-0", "Aqu 0-0-0", "Pis 0-0-0", "Ari 0-0-0", "Tau 0-0-0", "Gem 0-0-0", "Can 0-0-0"]);
+  const mo = KCLASS.readPlanet(c, "Moon"), ma = KCLASS.readPlanet(c, "Mars");      // the Moon in Mars's star, Mars in the Moon's
+  assert.equal(mo.swapped, "Mars"); assert.equal(ma.swapped, "Moon");
+  assert.ok(mo.untenanted && ma.untenanted);
 });
 test("a node acts for the lord of its sign, and a planet in a node's star gives the node's results", () => {
   const r = KCLASS.readPlanet(A, "Rahu");
